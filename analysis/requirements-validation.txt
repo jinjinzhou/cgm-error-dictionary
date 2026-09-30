@@ -1,0 +1,3 @@
+# Optional developer/release dependencies; not required to run the R audit.
+jsonschema==4.26.0
+PyYAML==6.0.3

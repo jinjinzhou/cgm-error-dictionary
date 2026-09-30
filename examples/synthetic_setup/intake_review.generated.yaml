@@ -1,0 +1,36 @@
+status: ready_for_analyst_confirmation
+source_values_read: no
+participant_identifiers_read: no
+inventory_method: Parquet footers and schema only
+analyst_confirmed:
+  project_name: synthetic_cgm_training
+  column_mappings:
+    patient_id: person_key
+    timestamp: reading_time_utc
+    glucose: glucose_value
+    glucose_original: glucose_original
+    glucose_censor: glucose_censor
+  glucose_unit: mg/dL
+  timezone: UTC
+  timestamp_semantics: offset_aware_instant
+  source_template: Synthetic training fixture modeled on AI-READI v3 / Dexcom G6
+  protected_output_confirmed: yes
+automatically_observed:
+  parquet_files: 1
+  parquet_rows: 141.0
+  schema_variants: 1
+  available_columns:
+  - glucose_censor
+  - glucose_original
+  - glucose_value
+  - person_key
+  - reading_time_utc
+automatically_selected:
+  quality_profile: conservative_cgm_v1
+  execution_engine: in_memory
+  in_memory_row_threshold: 1000000.0
+  device_profile_id: dexcom_g6_aireadi_v3
+  mode: audit_only
+generated_profile: dataset_profile.generated.yaml
+review_warning: Automatic schema checks confirm that columns exist; they do not confirm
+  that the analyst assigned the correct meaning to each column.

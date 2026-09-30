@@ -1,0 +1,176 @@
+protocol:
+  id: cgm-quality-finding-adjudication
+  version: "0.1.0"
+  status: prespecified_not_executed
+  last_reviewed: 2026-08-01
+  evidence_registry_version: "1.0.0"
+  intended_use: >-
+    Evaluate reproducibility and bounded validity of ambiguous CGM quality
+    findings without treating expert opinion as physiological ground truth.
+  governed_rule_ids: [ID-002, DUP-004, SIGNAL-001, SIGNAL-002, SIGNAL-003]
+  excluded_scope:
+    - physiological_sensor_accuracy
+    - individual_patient_care_recommendations
+    - public_release_privacy_review
+
+reference_evidence_tiers:
+  tier_1_deterministic_truth:
+    examples: [synthetic_injection, exact_schema_violation, known_time_shift]
+    permitted_claim: detector_performance_for_the_injected_signature
+  tier_2_source_confirmed:
+    examples: [device_log, stable_record_identity, transmitter_log, sensor_session_metadata, standardized_comparator]
+    permitted_claim: performance_against_the_named_source_reference
+  tier_3_expert_interpretation:
+    examples: [independent_trace_review, post_freeze_consensus]
+    permitted_claim: reviewer_agreement_and_concordance_with_consensus
+  tier_4_no_reference:
+    examples: [warehouse_trace_without_auxiliary_context]
+    permitted_claim: descriptive_flag_frequency_only
+
+rule_pathways:
+  ID-002:
+    required_reference_tier: tier_2_source_confirmed
+    primary_reference: sensor_and_transmitter_session_metadata
+    expert_role: assess_review_workflow_only
+  DUP-004:
+    required_reference_tier: tier_1_deterministic_truth
+    primary_reference: injected_fixed_shift_sequences
+    real_world_claim_requires: source_lineage_or_stable_record_identity
+  SIGNAL-001:
+    required_reference_tier: tier_3_expert_interpretation
+    mechanism_claim_requires: tier_2_source_confirmed
+    default_action: manual_review
+  SIGNAL-002:
+    required_reference_tier: tier_3_expert_interpretation
+    mechanism_claim_requires: tier_2_source_confirmed
+    default_action: manual_review
+  SIGNAL-003:
+    required_reference_tier: tier_3_expert_interpretation
+    mechanism_claim_requires: tier_2_source_confirmed
+    default_action: manual_review
+
+sampling:
+  unit: participant_window
+  participant_cluster_preserved: true
+  calibration_set_excluded_from_evaluation: true
+  frames:
+    enriched_signature_set:
+      purpose: estimate sensitivity and failure modes for rare declared signatures
+      composition: prespecified flagged and matched unflagged windows
+    prevalence_representative_set:
+      purpose: estimate review burden and real-world positive predictive value when a valid reference exists
+      composition: consecutive_or_random_participant_windows
+  stratification:
+    - rule_id
+    - device_profile
+    - source_export
+    - data_availability
+    - censor_state
+    - gap_context
+  sample_size_policy: >-
+    Use a pilot to estimate prevalence and agreement, then select the evaluation
+    size from a prespecified confidence-interval precision target; do not justify
+    sample size only by convenience.
+
+review:
+  minimum_independent_reviewers: 3
+  reviewer_expertise_to_report:
+    - clinical_CGM_experience
+    - data_or_signal_quality_experience
+    - device_or_source_familiarity
+  primary_pass:
+    independent: true
+    blinded_to_algorithm_output: true
+    blinded_to_other_ratings: true
+    blinded_to_downstream_metric_change: true
+    ratings_frozen_before_discussion: true
+  adjudication_pass:
+    occurs_after_primary_freeze: true
+    consensus_method: report_majority_and_reasoned_consensus_separately
+    preserve_original_disagreement: true
+    never_force_indeterminate_to_binary: true
+  trace_package:
+    include:
+      - relative_time
+      - original_glucose_token_or_censor_state
+      - numeric_analysis_value_if_used
+      - observed_gap_markers
+      - declared_device_and_source_profile
+      - available_auxiliary_context_for_second_pass_only
+    exclude:
+      - direct_or_linkable_identifiers
+      - algorithm_flag_in_primary_pass
+      - rule_action_in_primary_pass
+      - participant_level_clinical_outcomes
+
+labels:
+  signature_presence: [present, absent, indeterminate, not_assessable]
+  mechanism_support: [source_confirmed, plausible, unsupported, not_assessable]
+  actionability: [retain, flag_only, sensitivity_analysis, externally_confirmed_exclusion, not_assessable]
+  confidence: [high, moderate, low]
+  required_reason_fields:
+    - observed_features
+    - missing_context
+    - plausible_alternatives
+
+analysis:
+  primary_agreement:
+    - exact_agreement_with_95_percent_interval
+    - category_specific_agreement
+    - indeterminate_and_not_assessable_frequency
+  chance_corrected_secondary:
+    statistic: gwet_ac1
+    rationale: reduce_instability_when_findings_are_rare_or_common
+  reference_based_performance:
+    allowed_reference_tiers: [tier_1_deterministic_truth, tier_2_source_confirmed]
+    measures: [sensitivity, specificity, positive_predictive_value, negative_predictive_value]
+    report_confusion_matrix: true
+    report_95_percent_intervals: true
+    participant_clustered_uncertainty: true
+  prohibited_analysis:
+    - calling_expert_consensus_physiological_ground_truth
+    - dropping_indeterminate_ratings
+    - reporting_accuracy_without_a_valid_reference
+    - pooling_device_profiles_without_transportability_evidence
+
+promotion_gates:
+  detector_to_verified:
+    - declared_reference_tier
+    - frozen_test_set
+    - prespecified_performance_measures
+    - reported_indeterminate_and_missing_results
+    - participant_clustered_uncertainty
+  review_rule_to_action_enabled:
+    - detector_gate_passed
+    - source_or_comparator_support_for_mechanism
+    - patient_level_consequence_analysis
+    - evidence_that_proposed_action_does_not_create_unacceptable_bias
+    - governance_approval_and_version_bump
+  signal_rule_default: remain_manual_review_until_action_gate_passes
+
+outputs:
+  restricted:
+    - blinded_ratings.parquet
+    - adjudicated_windows.parquet
+    - trace_manifest.yaml
+  aggregate:
+    - adjudication_flow.csv
+    - agreement_summary.csv
+    - reference_performance_summary.csv
+    - disagreement_reasons.csv
+    - validation_report.md
+  provenance:
+    - protocol_version
+    - rule_registry_version_and_checksum
+    - device_profile_version_and_checksum
+    - reviewer_training_and_calibration_manifest
+    - sampling_seed_and_frame
+    - code_version_and_run_id
+
+reporting_guidance:
+  agreement_studies: GRRAS
+  diagnostic_accuracy_when_valid_reference_exists: STARD_2015
+  claim_boundary: >-
+    Expert adjudication supports reproducibility of interpretation. Only tier 1
+    or tier 2 reference evidence supports detector accuracy for the declared
+    target, and neither establishes universal physiological accuracy.

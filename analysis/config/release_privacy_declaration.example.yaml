@@ -1,0 +1,25 @@
+release_privacy_declaration:
+  id: replace-with-candidate-specific-id
+  version: 0.1.0
+  candidate_id: cgm-data-quality-framework
+  candidate_version: replace-with-frozen-version
+  intended_release:
+    access_model: public
+    anticipated_recipients: unrestricted
+  declarations:
+    person_or_record_level_rows_included: false
+    dates_finer_than_year_included: false
+    specific_device_or_transmitter_identifiers_included: false
+    direct_identifiers_included: false
+    linkable_codes_included: false
+    free_text_included: false
+  reviews:
+    institutional_privacy_review: pending
+    data_use_terms_review: pending
+    release_owner_signoff: pending
+  content_scan_allowlist: []
+  notes:
+    - Replace every placeholder and pending review before treating the preflight as passed.
+    - A false declaration must be supported by the frozen release inventory and responsible reviewer sign-off.
+    - Aggregate outputs require an explicit data-use and disclosure decision; aggregate does not automatically mean releasable.
+

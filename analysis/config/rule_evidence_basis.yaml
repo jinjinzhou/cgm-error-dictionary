@@ -1,0 +1,263 @@
+rule_evidence_basis:
+  id: cgm-rule-evidence-basis
+  version: 0.2.0
+  checklist_id: cgm-data-quality-checklist
+  checklist_version: 0.2.10
+  evidence_registry_version: 1.0.0
+  last_reviewed: 2026-08-04
+  evidence_basis_levels:
+    direct_external: A device, clinical, privacy, or methodological source directly documents the phenomenon or requirement.
+    framework_plus_project: External frameworks motivate the check and this repository's tests verify a bounded implementation.
+    framework_external: External frameworks motivate the check, but this repository does not establish its CGM-specific performance.
+    project_specific: The signature or threshold is a convention of this dictionary, supported only by synthetic tests here.
+    expert_proposed: The rule is a plausible governed proposal without direct rule-specific validation.
+  parameter_statuses:
+    source_defined: The key meaning or boundary is supplied by an authoritative source.
+    consensus_defined: The key threshold is supplied by clinical consensus.
+    structural: The rule checks structure or provenance rather than a clinical threshold.
+    project_prespecified: The threshold or signature is a declared project choice requiring transportability testing.
+    context_dependent: Parameters require device, cohort, or study-specific justification.
+  principles:
+    - Evidence for the existence of a quality risk is not evidence that a specific detector is accurate.
+    - A controlled benchmark verifies matching rule execution, not performance on unknown real-world artifacts.
+    - Project-specific thresholds must not be presented as universal clinical standards.
+    - Repository verification, external scientific basis, and clinical validity are separate axes.
+
+entries:
+  - rule_id: FILE-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [DQ-OHDSI-2021, INTEROP-FRICTIONLESS-TABLE-SCHEMA]
+    parameter_status: structural
+    rationale: Readability and complete parsing are prerequisites for assessing completeness and fitness for use.
+    claim_boundary: Passing footer or parser checks does not prove that all expected source files or records were delivered.
+
+  - rule_id: FILE-002
+    evidence_basis: direct_external
+    external_source_ids: [INTEROP-FRICTIONLESS-TABLE-SCHEMA, INTEROP-OPENMHEALTH, INTEROP-AIREADI-CHANGELOG-V3, CGM-CGMANALYSIS-2019, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-GLUCOSE360-2026, CGM-SOFTWARE-SYSTEMATIC-2024]
+    parameter_status: structural
+    rationale: Typed fields, required properties, and explicit version changes are established schema-governance requirements.
+    claim_boundary: Structural conformance does not establish that a mapped field has the correct clinical or device meaning.
+
+  - rule_id: FILE-003
+    evidence_basis: direct_external
+    external_source_ids: [INTEROP-OPENMHEALTH, DEVICE-DEXCOM-EGV-V3, CLIN-TRIALS-2023, CGM-CGMANALYSIS-2019, CGM-GLU-2020, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-SOFTWARE-SYSTEMATIC-2024]
+    parameter_status: source_defined
+    rationale: Glucose units must be explicit because mg/dL and mmol/L require conversion and drive all range classifications.
+    claim_boundary: The value range alone must not be used to infer an undocumented unit.
+
+  - rule_id: ID-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [DQ-KAHN-2016, INTEROP-FRICTIONLESS-TABLE-SCHEMA]
+    parameter_status: structural
+    rationale: Stable entity identity is required to preserve the observation grain and prevent cross-participant mixing.
+    claim_boundary: A syntactically valid identifier does not prove that upstream linkage assigned the correct person.
+
+  - rule_id: ID-002
+    evidence_basis: direct_external
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2022, DQ-KAHN-2016]
+    parameter_status: context_dependent
+    rationale: Parallel or overlapping CGM streams can duplicate exposure time or combine incompatible trajectories, and available lineage may be carried by device, transmitter, sensor, observation, or upload identifiers.
+    claim_boundary: Any one lineage identifier may be missing, reused, or insufficient by itself; the proposed 15-minute overlap allowance has not been clinically or device-specifically validated here, and no automatic stream-selection rule is authorized.
+
+  - rule_id: TIME-001
+    evidence_basis: direct_external
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, INTEROP-OPENMHEALTH, INTEROP-FRICTIONLESS-TABLE-SCHEMA]
+    parameter_status: structural
+    rationale: A parseable time axis is required for ordering, coverage, gaps, and time-dependent metrics.
+    claim_boundary: Parseability does not establish the timezone or clock interpretation of the timestamp.
+
+  - rule_id: TIME-002
+    evidence_basis: direct_external
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, INTEROP-OPENMHEALTH, CGM-GVC-CALC-2026]
+    parameter_status: context_dependent
+    rationale: Device display and system clocks have distinct semantics, and source-order comparisons can expose contradictory transformations.
+    claim_boundary: A one-hour discrepancy on a daylight-saving calendar date is an association and does not identify the exact mechanism or authorize repair.
+
+  - rule_id: TIME-003
+    evidence_basis: framework_plus_project
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-WEARABLE-2022]
+    parameter_status: structural
+    rationale: Reverse timestamps in immutable acquisition order can invalidate temporal sequencing and interval calculations.
+    claim_boundary: A reverse timestamp does not by itself reveal which clock or transformation is incorrect.
+
+  - rule_id: DUP-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [CGM-WILLIAMSON-2025, CGM-QOCGM-2025, DQ-KAHN-2016]
+    parameter_status: structural
+    rationale: Exact repeated participant-time-value rows can inflate record-weighted exposure and typically have deterministic identity.
+    claim_boundary: Apparent timestamp ties with advancing device clocks are not automatically exact duplicate acquisitions.
+
+  - rule_id: DUP-002
+    evidence_basis: framework_plus_project
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-KAHN-2016]
+    parameter_status: context_dependent
+    rationale: One display-time bin mapping to multiple system-time bins is a reproducible dual-clock conflict signature.
+    claim_boundary: The signature detects disagreement but cannot select the correct clock or timestamp.
+
+  - rule_id: DUP-003
+    evidence_basis: framework_plus_project
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-KAHN-2016]
+    parameter_status: context_dependent
+    rationale: One system-time bin mapping to multiple display-time bins is the reverse dual-clock conflict and can create apparent duplication.
+    claim_boundary: The signature detects disagreement but cannot establish a daylight-saving, travel, or manual-clock cause.
+
+  - rule_id: DUP-004
+    evidence_basis: framework_plus_project
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2022]
+    parameter_status: project_prespecified
+    rationale: An exact glucose sequence in two distinct regular-cadence windows can screen for duplicated ingestion or a clock transformation, while overlap and flatline recurrence require separate handling.
+    claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
+
+  - rule_id: VALUE-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [DQ-KAHN-2016, CGM-WILLIAMSON-2025, CGM-GVC-CALC-2026]
+    parameter_status: structural
+    rationale: Distinct values at an identical participant timestamp violate a one-observation-per-time assumption and require explicit conflict handling.
+    claim_boundary: Detecting a conflict does not identify the physiologically correct value.
+
+  - rule_id: VALUE-002
+    evidence_basis: direct_external
+    external_source_ids: [INTEROP-FRICTIONLESS-TABLE-SCHEMA, DEVICE-DEXCOM-EGV-V3]
+    parameter_status: source_defined
+    rationale: Null, nonnumeric, and vendor-coded values require distinct representations before numeric analysis.
+    claim_boundary: Recognized Low and High tokens are censored states, not missing or malformed values.
+
+  - rule_id: VALUE-003
+    evidence_basis: direct_external
+    external_source_ids: [DEVICE-DEXCOM-EGV-V3, DEVICE-FDA-G6, CGM-GVC-CALC-2026]
+    parameter_status: source_defined
+    rationale: Dexcom Low and High are censored source states that must be preserved separately from any numeric analytic mapping.
+    claim_boundary: Neither 39/401 nor 40/400 recovers the unobserved true glucose; device-specific coding must be rechecked for other systems.
+
+  - rule_id: VALUE-004
+    evidence_basis: direct_external
+    external_source_ids: [DEVICE-DEXCOM-EGV-V3, DEVICE-FDA-G6, CGM-GLU-2020]
+    parameter_status: source_defined
+    rationale: Values outside the declared device or analytical domain can invalidate range and summary metrics.
+    claim_boundary: The configured 39-to-401 mg/dL analytical bounds are Dexcom-project specific, not universal CGM physiology limits.
+
+  - rule_id: VALUE-005
+    evidence_basis: project_specific
+    external_source_ids: [DEVICE-DEXCOM-EGV-V3, SIGNAL-INTERSTITIAL-LAG-2003, SIGNAL-PRESSURE-2017]
+    parameter_status: project_prespecified
+    rationale: Readings close in time and close in value to the device cap can support a bounded plausibility screen for isolated censored boundary codes; genuine readings near the cap usually have neighbors close to it.
+    claim_boundary: The 15-minute window and 60 mg/dL cap distance are project-prespecified starting values, not physiological truth. Exclusion remains sensitivity-only.
+
+  - rule_id: TIME-004
+    evidence_basis: project_specific
+    external_source_ids: [DEVICE-DEXCOM-EGV-V3]
+    parameter_status: project_prespecified
+    rationale: The 297-to-299-second signature encodes a historical five-minute bin-boundary convention in this project.
+    claim_boundary: Perfect recovery of matching injected cases does not establish that real near-boundary records are errors or that the signature transfers to another pipeline.
+
+  - rule_id: BIN-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-KAHN-2016]
+    parameter_status: project_prespecified
+    rationale: Multiple unresolved observations in one declared analytical bin violate the final one-value-per-bin grain.
+    claim_boundary: Detection does not justify arbitrary winner selection, averaging, or deletion.
+
+  - rule_id: SIGNAL-001
+    evidence_basis: direct_external
+    external_source_ids: [SIGNAL-ROC-2007, SIGNAL-DELAY-2015, SIGNAL-INTERSTITIAL-LAG-2003]
+    parameter_status: context_dependent
+    rationale: Rapid observed change interacts with interstitial delay and measurement error and is appropriate for plausibility assessment.
+    claim_boundary: No universal rate-of-change cutoff or validated detector is implemented here; rapid physiology must not be labeled artifact automatically.
+
+  - rule_id: SIGNAL-002
+    evidence_basis: framework_external
+    external_source_ids: [SIGNAL-PRESSURE-2017, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013]
+    parameter_status: context_dependent
+    rationale: Frozen or unusually flat sequences may reflect sensor behavior but require device and contextual interpretation.
+    claim_boundary: No validated flat-line duration or variability threshold is implemented, and stable true glucose can also appear flat.
+
+  - rule_id: SIGNAL-003
+    evidence_basis: framework_external
+    external_source_ids: [SIGNAL-PRESSURE-2017, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
+    parameter_status: context_dependent
+    rationale: Compression, warm-up, and calibration states are documented sources of sensor-specific anomalies.
+    claim_boundary: Trajectory pattern alone cannot distinguish these mechanisms or establish the correct glucose value.
+
+  - rule_id: COMPLETE-001
+    evidence_basis: direct_external
+    external_source_ids: [CGM-MISSING-METRICS-2025, MISSING-WEARABLE-2024, MISSING-DURATION-2026, CGM-WILLIAMSON-2025, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-GVC-CALC-2026]
+    parameter_status: context_dependent
+    rationale: Unexpected intervals and gaps alter the support of record-weighted and duration-oriented estimands.
+    claim_boundary: A gap count does not identify why data are missing or recover glucose during the gap.
+
+  - rule_id: COMPLETE-002
+    evidence_basis: direct_external
+    external_source_ids: [CLIN-ADA-2026, CLIN-TRIALS-2023, MISSING-DURATION-2026, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
+    parameter_status: context_dependent
+    rationale: Insufficient wear duration or coverage can make clinical summaries unstable or unrepresentative.
+    claim_boundary: Ten-to-fourteen days and 70-percent active time are clinical assessment benchmarks, not universal guarantees for every research estimand.
+
+  - rule_id: COMPLETE-003
+    evidence_basis: framework_plus_project
+    external_source_ids: [MISSING-WEARABLE-2024, CGM-MISSING-METRICS-2025, CGM-MISSING-IMPUTATION-2026]
+    parameter_status: project_prespecified
+    rationale: Missingness may depend on preceding glucose state, device behavior, time, or participant behavior and should be profiled rather than assumed random.
+    claim_boundary: Observed transition associations are descriptive, do not establish causality, and do not reveal glucose inside missing intervals.
+
+  - rule_id: ANALYSIS-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [DQ-KAHN-2016, CGM-WILLIAMSON-2025, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-GLUCOSE360-2026]
+    parameter_status: project_prespecified
+    rationale: Reproducible resampling requires one declared interval, origin, closure, timezone, and rounding convention across stages.
+    claim_boundary: The canonical five-minute UTC contract is a convention of this dictionary; other pipelines may bin differently.
+
+  - rule_id: ANALYSIS-002
+    evidence_basis: direct_external
+    external_source_ids: [CGM-MISSING-IMPUTATION-2026, CGM-MISSING-METRICS-2025, MISSING-DURATION-2026, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-GLUCOSE360-2026, CGM-SOFTWARE-SYSTEMATIC-2024, CGM-GVC-CALC-2026]
+    parameter_status: project_prespecified
+    rationale: Interpolation across large or session-breaking gaps can create unsupported trajectories and alter downstream metrics.
+    claim_boundary: The 7.5- and 15-minute limits are sensitivity parameters, not universal clinical standards, and interpolation does not recover true unobserved physiology.
+
+  - rule_id: ANALYSIS-003
+    evidence_basis: framework_plus_project
+    external_source_ids: [CGM-MISSING-METRICS-2025, MISSING-DURATION-2026, CLIN-TRIALS-2023, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023]
+    parameter_status: context_dependent
+    rationale: Equal reading weights approximate elapsed time only when sampling is sufficiently regular.
+    claim_boundary: Reading proportions approximate duration only for regularly sampled data; gaps, including gaps created by cleaning, break the approximation.
+
+  - rule_id: ANALYSIS-004
+    evidence_basis: framework_plus_project
+    external_source_ids: [DQ-KAHN-2016, DQ-OHDSI-2021, CGM-WILLIAMSON-2025]
+    parameter_status: structural
+    rationale: Raw and cleaned patient metrics must share an immutable, raw-anchored observation window for a paired cleaning-effect comparison; published CGM duplication work demonstrates the value of patient-level before-versus-after consequences.
+    claim_boundary: Published before-versus-after metric comparison does not by itself prove common-window anchoring.
+
+  - rule_id: ANALYSIS-005
+    evidence_basis: direct_external
+    external_source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-GMI-2018, CGM-CGMANALYSIS-2019, CGM-IGLU-2021, CGM-AGATA-2023, CGM-GLUCOSE360-2026, CGM-SOFTWARE-SYSTEMATIC-2024, CGM-GVC-CALC-2026, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
+    parameter_status: consensus_defined
+    rationale: Threshold inclusivity, units, formulas, and nondefault signal transformations must be declared and remain stable for TIR, TBR, TAR, CV, GMI, and classification comparisons.
+    claim_boundary: Consensus targets support interpretation but are not universal minimal clinically important differences for cleaning-induced change; a declared detrending, smoothing, filtering, clipping, or winsorization step still requires a study-specific scientific rationale and sensitivity analysis.
+
+  - rule_id: PROV-001
+    evidence_basis: direct_external
+    external_source_ids: [PROV-OPENLINEAGE-RUN-FACETS, DQ-KAHN-2016]
+    parameter_status: structural
+    rationale: Immutable sources and separate derived outputs are required to audit and reverse data-quality decisions.
+    claim_boundary: Repository behavior does not by itself prove immutable storage, access control, or retention governance in every deployment environment.
+
+  - rule_id: PROV-002
+    evidence_basis: direct_external
+    external_source_ids: [PROV-OPENLINEAGE-RUN-FACETS, INTEROP-FRICTIONLESS-TABLE-SCHEMA]
+    parameter_status: structural
+    rationale: Versions, parameters, checksums, and input-output lineage are needed to reproduce and interpret one execution.
+    claim_boundary: A complete manifest does not prove that the rule or result is scientifically correct.
+
+  - rule_id: PROV-003
+    evidence_basis: framework_plus_project
+    external_source_ids: [PROV-OPENLINEAGE-RUN-FACETS, DQ-OHDSI-2021]
+    parameter_status: structural
+    rationale: Same-code reruns on identical inputs should preserve analytical content after excluding intentional run metadata.
+    claim_boundary: No synthetic repeat-run test is registered yet; same-code reruns do not establish cross-environment reproducibility.
+
+  - rule_id: PRIVACY-001
+    evidence_basis: framework_plus_project
+    external_source_ids: [PRIV-HHS-DEIDENTIFICATION-2025]
+    parameter_status: context_dependent
+    rationale: Participant codes, detailed dates, device identifiers, and other linkable fields require release-specific privacy review and an approved de-identification pathway; deterministic manifest, declaration, approval-state, file-type, checksum, and bounded-content checks can make that gate reproducible and fail closed.
+    claim_boundary: The implemented preflight is a governance screen, not a legal determination; HIPAA applicability and an Expert Determination or Safe Harbor decision require the responsible institution and qualified privacy experts, and a passed scan does not authorize publication.

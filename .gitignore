@@ -1,0 +1,38 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+
+# Local environment and credentials (never commit)
+.env
+.Renviron
+*.pem
+*.key
+analysis/config/*.local.yaml
+analysis/config/release_privacy_declaration.yaml
+
+# Real or protected data never belongs in this repository.
+# Only the synthetic example data below is tracked.
+/data/
+analysis/data/
+*.parquet
+!examples/synthetic_setup/data/*.parquet
+*.rds
+*.feather
+*.sas7bdat
+*.xlsx
+
+# Run outputs are regenerated, not tracked
+/results/
+analysis/results/
+analysis/tool_audit/results/
+examples/synthetic_setup/results/
+analysis/notebooks/*_executed.md

@@ -1,0 +1,175 @@
+# yaml-language-server: $schema=schemas/interoperability_crosswalk.schema.json
+
+interoperability_crosswalk:
+  id: cgm-parquet-to-hl7-fhir-cgm
+  version: 0.1.0
+  last_updated: 2026-08-02
+  status: design_crosswalk_not_export_validator
+  source_standard:
+    name: HL7 FHIR Continuous Glucose Monitoring Implementation Guide
+    package: hl7.fhir.uv.cgm
+    version: 1.0.0
+    fhir_version: 4.0.1
+    publication_status: trial_use
+    maturity_level: 2
+    url: https://hl7.org/fhir/uv/cgm/
+    source_ids:
+      - INTEROP-HL7-CGM-IG-2025
+  local_contract:
+    id: cgm-parquet-data-contract
+    version: 0.4.2
+    path: data_contract.yaml
+  local_metric_registry:
+    id: cgm-clinical-metric-registry
+    version: 0.2.0
+    path: clinical_metrics.yaml
+  conformance_claim: false
+  claim_boundary: >-
+    This file is a design and semantic crosswalk. It does not create FHIR
+    resources, validate a FHIR Bundle, prove round-trip fidelity, or establish
+    conformance with the trial-use HL7 CGM Implementation Guide. Local Parquet
+    retains research provenance and quality findings that the minimum exchange
+    profiles do not require.
+
+raw_sensor_reading:
+  source_layer: observations_raw
+  source_grain: one_source_cgm_observation
+  target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-sensor-reading-mass-per-volume
+  loinc_code: 99504-3
+  ucum_unit: mg/dL
+  field_mappings:
+    - local_field: patient_id
+      target_element: Observation.subject
+      mapping_status: requires_governed_identity_linkage
+      note: A project identifier is not automatically a valid or publicly releasable FHIR Patient reference.
+    - local_field: timestamp
+      target_element: Observation.effectiveDateTime
+      mapping_status: direct_when_offset_aware
+      note: The canonical project timestamp is UTC; original clock tokens and conversion provenance remain in Parquet.
+    - local_field: glucose_mg_dl
+      target_element: Observation.valueQuantity
+      mapping_status: direct_for_finite_numeric_value
+      note: Use the UCUM code mg/dL and the LOINC sensor-glucose code declared above.
+    - local_field: source_record_id
+      target_element: Observation.identifier
+      mapping_status: conditional
+      note: Use only a stable governed identifier whose release and linkage risks have been reviewed.
+  nonnumeric_and_censored_values:
+    true_missing_measurement:
+      target_element: Observation.dataAbsentReason
+      policy: use_only_when_the_measurement_result_is_genuinely_absent
+    low_or_high_source_censor:
+      target_element: unresolved_without_implementation_agreement
+      policy: >-
+        Preserve the original censor token and governed analytic mapping. Do
+        not silently equate a below- or above-reportable-range result with a
+        missing measurement or discard its source semantics.
+  local_provenance_retained_beyond_minimum_profile:
+    - source_file
+    - source_record_index
+    - glucose_original
+    - glucose_censor
+    - timestamp_original
+    - display_time_original
+    - system_time_original
+    - source_utc_offset_minutes
+    - source_timezone
+    - timestamp_interpretation
+    - timestamp_conversion_method
+    - pipeline_version
+
+device:
+  target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-device
+  target_represents: cgm_sensor_not_reader_or_app
+  field_mappings:
+    - local_field: source_device_id
+      target_element: Device.identifier
+      mapping_status: conditional_privacy_review_required
+    - local_field: source_device_id
+      target_element: Device.serialNumber
+      mapping_status: conditional_privacy_review_required
+    - local_field: device_generation
+      target_element: Device.deviceName
+      mapping_status: requires_manufacturer_and_model_context
+  privacy_boundary: >-
+    Device identifiers and serial numbers can be linkable. Their presence in a
+    FHIR profile does not authorize inclusion in a public research release.
+
+summary:
+  target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary
+  reporting_period_target: Observation.effectivePeriod
+  reporting_period_policy: >-
+    Use the same explicit analysis-window start and end for every member
+    observation and preserve the local metric estimand, denominator, and
+    cleaning version in the research package.
+  individual_metric_mappings:
+    - local_metric_id: mean_glucose
+      target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary-mean-glucose-mass-per-volume
+      loinc_code: 97507-8
+      ucum_unit: mg/dL
+      mapping_status: direct_when_same_window_and_estimand
+    - local_metric_id: gmi
+      target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary-gmi
+      loinc_code: 97506-0
+      ucum_unit: percent
+      mapping_status: direct_when_same_window_and_estimand
+    - local_metric_id: cv_pct
+      target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary-coefficient-of-variation
+      loinc_code: 104638-2
+      ucum_unit: percent
+      mapping_status: direct_when_same_window_and_estimand
+  times_in_ranges:
+    target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary-times-in-ranges
+    parent_loinc_code: 106793-3
+    ucum_unit: percent
+    components:
+      - component: very_low
+        loinc_code: 104642-4
+        local_expression: tbr_54_pct
+        required_metric_ids: [tbr_54_pct]
+      - component: low
+        loinc_code: 104641-6
+        local_expression: tbr_70_pct_minus_tbr_54_pct
+        required_metric_ids: [tbr_70_pct, tbr_54_pct]
+      - component: target
+        loinc_code: 97510-2
+        local_expression: tir_70_180_pct
+        required_metric_ids: [tir_70_180_pct]
+      - component: high
+        loinc_code: 104640-8
+        local_expression: tar_180_pct_minus_tar_250_pct
+        required_metric_ids: [tar_180_pct, tar_250_pct]
+      - component: very_high
+        loinc_code: 104639-0
+        local_expression: tar_250_pct
+        required_metric_ids: [tar_250_pct]
+    invariants:
+      - All component metrics must use the same participant, analysis window, data version, and estimand.
+      - The five mutually exclusive percentages should sum to 100 within a declared numerical tolerance.
+      - The cumulative below-70 and above-180 metrics must not be copied directly into the mutually exclusive low and high components.
+  currently_unmapped_required_summary_members:
+    - target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary-days-of-wear
+      loinc_code: 104636-6
+      reason: active_days_is_not_days_of_sensor_wear
+    - target_profile: http://hl7.org/fhir/uv/cgm/StructureDefinition/cgm-summary-sensor-active-percentage
+      loinc_code: 104637-4
+      reason: record_coverage_pct_is_not_sensor_active_percentage
+  full_summary_export_readiness: blocked_missing_true_days_of_wear_and_sensor_active_percentage
+
+round_trip_and_submission_limits:
+  - The HL7 guide is an exchange specification, not a CGM cleaning-rule standard.
+  - A receiving server may selectively accept submitted resources; a successful submission does not prove complete round-trip preservation.
+  - Duplicate-submission handling may use client identifiers, conditional create, or server-side logic and must not be mistaken for research-record deduplication.
+  - FHIR validation, terminology validation, authorization, privacy review, and endpoint-specific acceptance testing remain separate requirements.
+
+publication_use:
+  recommended_claim: >-
+    The project provides a versioned semantic crosswalk from its canonical
+    Parquet observations and governed clinical metrics to the trial-use HL7
+    FHIR CGM Implementation Guide, while preserving research-specific quality
+    and provenance fields locally.
+  do_not_claim:
+    - The project is FHIR conformant.
+    - A production FHIR exporter has been implemented or validated.
+    - Low and High censor states have a universally agreed FHIR representation.
+    - Expected-reading coverage equals sensor-active percentage.

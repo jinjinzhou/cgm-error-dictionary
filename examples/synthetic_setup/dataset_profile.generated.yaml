@@ -1,0 +1,23 @@
+project: synthetic_cgm_training
+input:
+  path: data/synthetic_cgm.parquet
+  format: parquet
+columns:
+  patient_id: person_key
+  timestamp: reading_time_utc
+  glucose: glucose_value
+  glucose_original: glucose_original
+  glucose_censor: glucose_censor
+time:
+  timezone: UTC
+  timestamp_semantics: offset_aware_instant
+device:
+  profile_id: dexcom_g6_aireadi_v3
+glucose_unit: mg/dL
+profile: conservative_cgm_v1
+mode: audit_only
+output_directory: results
+execution:
+  engine: in_memory
+  max_rows_in_memory: 1000000.0
+  protected_output_confirmed: yes

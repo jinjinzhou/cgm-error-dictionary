@@ -1,0 +1,606 @@
+contract:
+  id: cgm-parquet-data-contract
+  version: 0.4.2
+  status: draft
+  canonical_format: parquet
+  compression: zstd
+  time_standard: UTC
+  glucose_unit: mg/dL
+  principles:
+    - Raw inputs are immutable.
+    - Standard analytical fields have stable names and types.
+    - Original censored or vendor-coded values are preserved.
+    - Detection and correction outputs are separate.
+    - Every exclusion or modification is traceable to a versioned rule.
+
+layers:
+  observations_raw:
+    purpose: Immutable standardized observations derived from source files.
+    grain: One source CGM observation.
+    required_fields:
+      - name: patient_id
+        arrow_type: string
+        nullable: false
+        description: Stable project-specific participant identifier.
+      - name: timestamp
+        arrow_type: timestamp[us, tz=UTC]
+        nullable: false
+        description: Observation start time normalized to UTC.
+      - name: glucose_mg_dl
+        arrow_type: double
+        nullable: true
+        description: Numeric analytic glucose value in mg/dL.
+    recommended_audit_fields:
+      - name: source_record_id
+        arrow_type: string
+        description: Stable identifier for the source record.
+      - name: glucose_original
+        arrow_type: string
+        description: Original glucose token before numeric conversion.
+      - name: glucose_censor
+        arrow_type: string
+        allowed_values: [none, low, high, unknown]
+      - name: glucose_unit_original
+        arrow_type: string
+      - name: timestamp_original
+        arrow_type: string
+        description: Original timestamp token retained exactly as received; use the clock-specific fields below when both display and system clocks exist.
+      - name: display_time_original
+        arrow_type: string
+        description: Original user-facing display clock token retained without reinterpretation.
+      - name: system_time_original
+        arrow_type: string
+        description: Original device system clock token retained without reinterpretation.
+      - name: display_time_parsed
+        arrow_type: timestamp[us]
+        description: Parsed display clock value before any timezone or offset conversion.
+      - name: system_time_parsed
+        arrow_type: timestamp[us]
+        description: Parsed system clock value before any correction or truth assumption.
+      - name: source_utc_offset_minutes
+        arrow_type: int32
+        description: Numeric source offset from UTC when explicitly supplied; null when inferred or unavailable.
+      - name: source_timezone
+        arrow_type: string
+        description: IANA timezone when explicitly known; do not infer solely from display-system differences.
+      - name: timestamp_interpretation
+        arrow_type: string
+        allowed_values:
+          - offset_aware_instant
+          - local_clock_with_known_timezone
+          - local_clock_with_known_offset
+          - device_system_clock
+          - timezone_assigned_without_clock_conversion
+          - inferred
+          - unknown
+      - name: timestamp_conversion_method
+        arrow_type: string
+        description: Versioned method used to derive the canonical timestamp from source clocks and offsets.
+      - name: database_session_timezone
+        arrow_type: string
+        description: Database session timezone used during date truncation, casting, or timestamp extraction.
+      - name: source_file
+        arrow_type: string
+      - name: source_record_index
+        arrow_type: int64
+      - name: source_device_id
+        arrow_type: string
+      - name: transmitter_id
+        arrow_type: string
+      - name: transmitter_time
+        arrow_type: double
+        description: Original device transmitter-clock value with its source unit preserved separately. Dexcom API transmitterTicks are seconds since transmitter initiation, but each dataset mapping must be verified; the value is not an absolute instant.
+      - name: transmitter_time_unit
+        arrow_type: string
+        description: Original unit associated with transmitter_time.
+      - name: device_generation
+        arrow_type: string
+      - name: sensor_session_id
+        arrow_type: string
+        description: Source-supplied sensor or wear-session identifier; do not synthesize from gaps alone.
+      - name: device_status_original
+        arrow_type: string
+        description: Original device, sensor, error, or warning status representation preserved without cross-device normalization.
+      - name: calibration_status_original
+        arrow_type: string
+        description: Original calibration or calibration-temperature status when the source exposes it.
+      - name: sensor_quality_original
+        arrow_type: string
+        description: Original source quality indicator or bit field; its meaning requires an exact device and export profile.
+      - name: trend_rate_original
+        arrow_type: double
+        description: Source-supplied trend or rate value retained separately from any rate recomputed from glucose observations.
+      - name: trend_rate_unit_original
+        arrow_type: string
+        description: Original unit for trend_rate_original, such as mg/dL/min, when explicitly supplied.
+      - name: firmware_version
+        arrow_type: string
+        description: Device or transmitter firmware version when available from the source.
+      - name: source_algorithm_version
+        arrow_type: string
+        description: Vendor processing, API, export, or warehouse algorithm version when explicitly documented.
+      - name: source_stream
+        arrow_type: string
+      - name: warehouse_process_time
+        arrow_type: timestamp[us, tz=UTC]
+
+  observations_cleaned:
+    purpose: Analysis-ready observations after versioned quality rules.
+    grain: One retained CGM observation.
+    required_fields:
+      - name: patient_id
+        arrow_type: string
+        nullable: false
+      - name: timestamp
+        arrow_type: timestamp[us, tz=UTC]
+        nullable: false
+      - name: glucose_mg_dl
+        arrow_type: double
+        nullable: false
+    recommended_audit_fields:
+      - name: source_record_id
+        arrow_type: string
+      - name: cleaning_status
+        arrow_type: string
+        allowed_values: [unchanged, standardized, corrected]
+      - name: applied_rule_ids
+        arrow_type: list<string>
+      - name: timestamp_original
+        arrow_type: timestamp[us, tz=UTC]
+      - name: glucose_original
+        arrow_type: string
+      - name: pipeline_version
+        arrow_type: string
+
+  quality_issues:
+    purpose: Long-form detection, correction, exclusion, and review log.
+    grain: One rule finding at the rule's declared operational scope.
+    required_fields:
+      - name: issue_id
+        arrow_type: string
+        nullable: false
+      - name: rule_id
+        arrow_type: string
+        nullable: false
+      - name: scope
+        arrow_type: string
+        allowed_values:
+          - analysis
+          - conflict_group
+          - file
+          - file_or_dataset
+          - file_or_record
+          - local_window
+          - participant_or_dataset
+          - participant_session
+          - participant_window
+          - pipeline
+          - processing_run
+          - record
+          - record_or_file
+          - record_pair
+          - within_bin_group
+      - name: action
+        arrow_type: string
+        allowed_values:
+          - retain
+          - standardize
+          - correct
+          - exclude_record
+          - exclude_conflict_group
+          - quarantine_file
+          - manual_review
+          - sensitivity_analysis
+          - retain_missing
+          - stop_pipeline
+      - name: result_status
+        arrow_type: string
+        allowed_values:
+          - passed
+          - failed
+          - warning
+          - error
+          - not_applicable
+          - skipped
+      - name: checklist_version
+        arrow_type: string
+        nullable: false
+      - name: processing_run_id
+        arrow_type: string
+        nullable: false
+      - name: pipeline_version
+        arrow_type: string
+        nullable: false
+    conditionally_required_fields:
+      - name: patient_id
+        condition: Required for record, session, or participant findings.
+      - name: source_record_id
+        condition: Required for record-level findings when available.
+      - name: detected_utc
+        condition: Required for all production runs.
+      - name: original_value
+        condition: Required when a value is modified.
+      - name: corrected_value
+        condition: Required when action is correct or standardize.
+      - name: reason
+        condition: Required when action excludes, quarantines, halts, or requests manual review.
+    recommended_audit_fields:
+      - name: action_applied
+        arrow_type: bool
+        description: False for audit-only findings; prevents a configured default action from being mistaken for an executed change.
+      - name: action_note
+        arrow_type: string
+        description: Human-readable disposition, including whether the action is recommended only or was applied to a derived output.
+      - name: action_family
+        arrow_type: string
+        allowed_values: [retain, modify, exclude, quarantine, review, analyze, halt]
+      - name: severity
+        arrow_type: string
+        allowed_values: [critical, high, medium]
+      - name: certainty
+        arrow_type: string
+        allowed_values: [definite, probable, possible]
+      - name: affected_record_count
+        arrow_type: int64
+      - name: affected_participant_count
+        arrow_type: int64
+      - name: override_applied
+        arrow_type: bool
+      - name: override_reason
+        arrow_type: string
+
+  patient_metrics:
+    purpose: Paired patient-level raw, cleaned, and change estimates.
+    grain: One participant per data version or comparison.
+    key: patient_id
+    metric_registry:
+      id: cgm-clinical-metric-registry
+      version: 0.2.0
+      path: clinical_metrics.yaml
+      interpretation: >-
+        The registry governs metric units, formulas, boundaries, denominators,
+        estimands, population-specific clinical targets, and project-prespecified
+        change cutoffs.
+    recommended_audit_fields:
+      - name: data_version
+        arrow_type: string
+        description: Raw, cleaned, canonical, or another declared analytical version; required when versions share a file.
+      - name: estimand_id
+        arrow_type: string
+        allowed_values:
+          - reading_proportion
+          - bounded_interval_weighted
+          - bounded_regular_grid
+        description: Quantity and weighting rule used for range and distribution metrics; required when estimands share a file.
+      - name: expected_interval_minutes
+        arrow_type: double
+      - name: maximum_gap_minutes
+        arrow_type: double
+        description: Maximum time support or interpolation gap; null for unweighted reading proportions.
+      - name: analysis_window_start
+        arrow_type: timestamp[us, tz=UTC]
+      - name: analysis_window_end
+        arrow_type: timestamp[us, tz=UTC]
+      - name: represented_minutes
+        arrow_type: double
+        description: Total bounded time support represented by the metric calculation.
+      - name: n_contributing_values
+        arrow_type: int64
+      - name: metric_configuration_version
+        arrow_type: string
+      - name: raw_metric_available
+        arrow_type: bool
+        description: True when the participant has a computable value in the pre-cleaning layer for the comparison.
+      - name: cleaned_metric_available
+        arrow_type: bool
+        description: True when the participant has a computable value in the cleaned layer for the comparison.
+      - name: pair_status
+        arrow_type: string
+        allowed_values: [paired, raw_only, cleaned_only, neither]
+        description: >-
+          Availability state retained before metric-specific complete-pair
+          estimation; raw-only participants must remain visible in cohort flow.
+    pairing_contract:
+      population_source: raw_anchored
+      analysis_population: paired_computable_metrics
+      raw_only_policy: retain_in_flow_exclude_from_metric_delta
+      cleaned_only_policy: stop_for_lineage_review
+      missing_metric_imputation: none
+      required_reporting:
+        - Raw-anchored participant count
+        - Raw-metric-computable participant count
+        - Cleaned-metric-computable participant count
+        - Metric-specific paired participant count
+        - Raw-only and cleaned-only participant counts
+    estimand_contract:
+      primary: reading_proportion
+      primary_interpretation: Proportion of canonical retained readings; approximates elapsed time only when interval regularity is demonstrated.
+      timing_sensitivities:
+        - bounded_interval_weighted
+        - bounded_regular_grid
+      required_reporting:
+        - Interval regularity
+        - Maximum supported or interpolated gap
+        - Patient-level metric differences
+        - Unique consensus-target crossings
+    metrics:
+      - name: n_records
+        unit: records
+      - name: active_days
+        unit: days
+      - name: record_coverage_pct
+        unit: percent
+        formula: 100 * finite retained readings / expected readings in the common window
+        interpretation: >-
+          Expected-reading count ratio without clipping. It may exceed 100% if
+          duplicates or off-grid records remain and is not clinical sensor-active
+          time or the ADA 70% active-data criterion.
+      - name: mean_glucose
+        unit: mg/dL
+      - name: median_glucose
+        unit: mg/dL
+      - name: sd_glucose
+        unit: mg/dL
+      - name: cv_pct
+        unit: percent
+        formula: 100 * SD / mean glucose
+      - name: gmi
+        unit: percent
+        formula: 3.31 + 0.02392 * mean glucose in mg/dL
+      - name: tir_70_180_pct
+        unit: percent
+        bounds: [70, 180]
+        boundary: inclusive
+      - name: titr_70_140_pct
+        unit: percent
+        bounds: [70, 140]
+        boundary: inclusive
+      - name: tbr_70_pct
+        unit: percent
+        predicate: glucose < 70
+      - name: tbr_54_pct
+        unit: percent
+        predicate: glucose < 54
+      - name: tar_180_pct
+        unit: percent
+        predicate: glucose > 180
+      - name: tar_250_pct
+        unit: percent
+        predicate: glucose > 250
+
+  hypoglycemia_events:
+    purpose: >-
+      Auditable observed-sequence CGM event details under a governed threshold,
+      duration, recovery, gap, and boundary-censoring definition.
+    grain: One qualifying event onset per participant, data version, and event definition.
+    key: [patient_id, data_version, event_definition_id, event_sequence]
+    claim_boundary: >-
+      These are CGM-observed sequences, not symptomatic, severe, or independently
+      adjudicated clinical hypoglycemia. A censored event does not establish the
+      unobserved glucose course before the first record, after the last record,
+      or across a declared gap.
+    required_fields:
+      - name: patient_id
+        arrow_type: string
+        nullable: false
+      - name: data_version
+        arrow_type: string
+        nullable: false
+      - name: event_definition_id
+        arrow_type: string
+        nullable: false
+      - name: event_sequence
+        arrow_type: int32
+        nullable: false
+      - name: event_start
+        arrow_type: timestamp[us, tz=UTC]
+        nullable: false
+      - name: onset_confirmed_at
+        arrow_type: timestamp[us, tz=UTC]
+        nullable: false
+      - name: threshold_mg_dl
+        arrow_type: double
+        nullable: false
+      - name: left_censored
+        arrow_type: bool
+        nullable: false
+      - name: right_censored
+        arrow_type: bool
+        nullable: false
+    recommended_audit_fields:
+      - name: event_key
+        arrow_type: string
+      - name: event_metric_id
+        arrow_type: string
+      - name: event_estimand_id
+        arrow_type: string
+        allowed_values: [observed_sequence_event_count]
+      - name: event_end
+        arrow_type: timestamp[us, tz=UTC]
+        description: First reading of a qualifying recovery run; null when right-censored.
+      - name: recovery_confirmed_at
+        arrow_type: timestamp[us, tz=UTC]
+      - name: recovery_threshold_mg_dl
+        arrow_type: double
+      - name: onset_support_minutes
+        arrow_type: double
+      - name: observed_event_span_minutes
+        arrow_type: double
+        description: Observed-sequence span under project support rules, not proven physiologic event duration.
+      - name: n_observed_readings
+        arrow_type: int32
+      - name: nadir_mg_dl
+        arrow_type: double
+      - name: left_censor_reason
+        arrow_type: string
+        allowed_values: [analysis_start, gap]
+      - name: right_censor_reason
+        arrow_type: string
+        allowed_values: [analysis_end, gap]
+      - name: expected_interval_minutes
+        arrow_type: double
+      - name: maximum_gap_minutes
+        arrow_type: double
+      - name: count_policy
+        arrow_type: string
+      - name: metric_configuration_version
+        arrow_type: string
+      - name: project_version
+        arrow_type: string
+      - name: processing_partition
+        arrow_type: string
+
+  hypoglycemia_event_summary:
+    purpose: >-
+      Patient-level event counts under the primary boundary-inclusive policy and
+      the prespecified sensitivity that excludes any boundary-censored event.
+    grain: One participant per data version and event definition.
+    key: [patient_id, data_version, event_definition_id]
+    required_fields:
+      - name: patient_id
+        arrow_type: string
+        nullable: false
+      - name: data_version
+        arrow_type: string
+        nullable: false
+      - name: event_definition_id
+        arrow_type: string
+        nullable: false
+      - name: event_count_primary
+        arrow_type: int32
+        nullable: false
+      - name: event_count_uncensored
+        arrow_type: int32
+        nullable: false
+      - name: event_count_any_censored
+        arrow_type: int32
+        nullable: false
+    recommended_audit_fields:
+      - name: n_records
+        arrow_type: int64
+      - name: analysis_window_start
+        arrow_type: timestamp[us, tz=UTC]
+      - name: analysis_window_end
+        arrow_type: timestamp[us, tz=UTC]
+      - name: active_utc_days
+        arrow_type: int32
+        description: UTC dates with an observation; not sensor-active duration.
+      - name: n_gap_boundaries
+        arrow_type: int32
+      - name: event_count_left_censored
+        arrow_type: int32
+      - name: event_count_right_censored
+        arrow_type: int32
+      - name: event_count_gap_censored
+        arrow_type: int32
+      - name: event_count_analysis_boundary_censored
+        arrow_type: int32
+      - name: count_policy
+        arrow_type: string
+      - name: sensitivity_count_policy
+        arrow_type: string
+      - name: processing_partition
+        arrow_type: string
+
+parquet_requirements:
+  file_extension: .parquet
+  compression: zstd
+  partitioning:
+    observations:
+      recommended: [cohort, calendar_year, calendar_month]
+      avoid:
+        - Do not partition directly by patient_id for large cohorts.
+        - Do not create very small files; target roughly 128–512 MB partitions.
+    patient_outputs:
+      recommended: [analysis_version]
+    event_outputs:
+      recommended: [data_version, event_definition_id]
+      requirements:
+        - A participant's complete ordered sequence must be processed in one processing partition.
+        - Existing Parquet file boundaries may be used only after verifying that no participant spans files.
+        - Small-file warnings may be accepted for compact external validation cohorts when the reason is recorded.
+  metadata:
+    required:
+      - contract_id
+      - contract_version
+      - pipeline_version
+      - created_utc
+      - input_manifest_checksum
+      - checklist_checksum
+      - configuration_checksum
+
+validation:
+  fail_run:
+    - Missing required field.
+    - Required field has incompatible type.
+    - Duplicate issue_id.
+    - Cleaned record cannot be linked to its source when linkage is available.
+    - Modified record lacks a rule ID and original value.
+  warn_and_report:
+    - Recommended audit field is absent.
+    - Timestamp timezone metadata are absent.
+    - Parquet partitions are unusually small or large.
+    - Unknown censored or vendor code is encountered.
+
+versioning:
+  compatibility:
+    patch: Clarifications or additional optional metadata only.
+    minor: Backward-compatible fields, metrics, or rules.
+    major: Renamed or removed fields, changed metric semantics, or incompatible types.
+  required_change_log_fields:
+    - version
+    - date
+    - author
+    - change
+    - rationale
+    - compatibility
+
+change_log:
+  - version: 0.4.2
+    date: 2026-08-02
+    author: project_team
+    change: Added optional preservation fields for sensor-session identity, original device and calibration status, source quality and trend information, and firmware or source-algorithm versions.
+    rationale: Device communication standards and current device evidence show that source status, calibration, quality, warning, and trend metadata can support artifact interpretation and provenance, while their semantics remain device- and export-specific.
+    compatibility: patch_backward_compatible_optional_metadata_addition
+  - version: 0.4.1
+    date: 2026-08-01
+    author: project_team
+    change: Added explicit participant-pairing availability fields and a fail-closed attrition-reporting contract for raw-versus-cleaned comparisons.
+    rationale: An inner join can silently remove participants left without computable cleaned metrics, bias paired summaries, and violate RECORD cohort-flow reporting.
+    compatibility: patch_backward_compatible_optional_fields_and_semantic_clarification
+  - version: 0.4.0
+    date: 2026-08-01
+    author: project_team
+    change: Added governed hypoglycemia-event detail and patient-summary layers, including explicit censor fields and a participant-containment requirement for partitioned execution.
+    rationale: File-by-file event counting can create false starts or ends when a participant spans files; event output also needs to distinguish observed sequences from clinical events and primary counts from boundary-censor sensitivity counts.
+    compatibility: minor_backward_compatible_layer_addition
+  - version: 0.3.4
+    date: 2026-08-01
+    author: project_team
+    change: Linked the patient-metric layer to clinical-metric registry version 0.2.0, which adds governed observed-sequence hypoglycemia-event definitions without adding event counts to the primary patient-metric contract.
+    rationale: Consensus onset and recovery durations must be separated from project choices for interval support, gap censoring, and boundary-event counting.
+    compatibility: patch_backward_compatible_registry_link_update
+  - version: 0.3.3
+    date: 2026-08-01
+    author: project_team
+    change: Linked patient metrics to the governed clinical-metric registry and clarified that record_coverage_pct is an unclipped expected-reading count ratio rather than sensor-active time.
+    rationale: Metric formulas, denominators, population targets, and project change cutoffs must not drift across code, YAML, outputs, and reports.
+    compatibility: patch_backward_compatible_semantic_clarification
+  - version: 0.3.0
+    date: 2026-07-31
+    author: project_team
+    change: Harmonized quality-issue action and scope values with the 34-rule checklist and added explicit run-result, checklist-version, processing-run, classification, and override fields.
+    rationale: The issue table must preserve the operational meaning of each CGM finding without lossy action or scope translation.
+    compatibility: pre_1_0_minor_schema_revision
+  - version: 0.2.1
+    date: 2026-07-31
+    author: project_team
+    change: Added optional patient-metric estimand, gap, window, represented-duration, and configuration provenance fields plus an explicit estimand reporting contract.
+    rationale: Reading proportions and timing-aware estimates are not interchangeable after irregular sampling or cleaning-induced gaps.
+    compatibility: patch_backward_compatible_optional_metadata
+  - version: 0.2.0
+    date: 2026-07-31
+    author: project_team
+    change: Added optional clock-specific, offset, timezone, conversion, device, stream, and process-time provenance fields.
+    rationale: A three-column analytical timestamp layer cannot adjudicate display/system conflicts, daylight-saving transitions, or record lineage.
+    compatibility: minor_backward_compatible_optional_fields

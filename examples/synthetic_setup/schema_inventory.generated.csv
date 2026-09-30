@@ -1,0 +1,6 @@
+source_file,parquet_rows,schema_variant,column_name,arrow_type,suggested_role,analyst_confirmed_role
+synthetic_cgm.parquet,141,1,person_key,string,patient_id,patient_id
+synthetic_cgm.parquet,141,1,reading_time_utc,string,timestamp,timestamp
+synthetic_cgm.parquet,141,1,glucose_value,string,glucose,glucose
+synthetic_cgm.parquet,141,1,glucose_original,string,glucose_original,glucose_original
+synthetic_cgm.parquet,141,1,glucose_censor,string,glucose_censor,glucose_censor

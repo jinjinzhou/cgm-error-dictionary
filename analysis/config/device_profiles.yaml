@@ -1,0 +1,488 @@
+device_profile_registry:
+  id: cgm-device-profile-registry
+  version: 0.3.0
+  last_updated: 2026-09-26
+  default_profile_id: unverified
+  device_dependent_rule_ids:
+    - VALUE-003
+    - VALUE-004
+    - COMPLETE-001
+    - ANALYSIS-003
+  standards_alignment:
+    identity: HL7 FHIR Device R5 concepts informed manufacturer, model, version, and source identifiers.
+    provenance: IEEE 1752.1 concepts informed source and acquisition metadata.
+    communication: ISO/IEEE 11073-10425:2024 is acknowledged as the CGM device-communication standard.
+  claim_boundary: >-
+    Field selection is informed by these standards but is not a claim of FHIR,
+    IEEE 1752.1, or ISO/IEEE 11073-10425 conformance. A profile authorizes only
+    the explicitly listed device-dependent audit rules for the named source.
+
+profiles:
+  unverified:
+    title: Unverified or not-yet-profiled CGM source
+    verification_status: unverified
+    identity:
+      manufacturer: unknown
+      model: unknown
+      labeling_region: unknown
+      source_system: unknown
+      source_format: unknown
+    source_ids: []
+    device_dependent_rule_policy: not_executed
+    enabled_rule_ids: []
+    parameters: {}
+    limitations:
+      - No device-specific censor-token, numerical-range, cadence, or gap assumption is authorized.
+      - Structural checks that do not depend on device semantics may still run.
+
+  dexcom_g6_api_v3_us:
+    title: Dexcom G6, United States labeling, Dexcom API v3 export
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: G6
+      labeling_region: US
+      source_system: Dexcom API v3
+      source_format: Dexcom API v3 JSON normalized to Parquet
+    source_ids:
+      - DEVICE-FDA-G6
+      - DEVICE-DEXCOM-TIME-V3
+      - DEVICE-DEXCOM-EGV-V3
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 240
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Profile identity must match the actual device, labeling region, and export source.
+      - Cadence and gap thresholds support audit interpretation; they do not define a universally valid clinical cleaning rule.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+
+  dexcom_g7_10day_api_v3_us:
+    title: Dexcom G7 10-day system, United States labeling, Dexcom API v3 export
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: G7 10-day
+      labeling_region: US
+      source_system: Dexcom API v3
+      source_format: Dexcom API v3 JSON normalized to Parquet
+    source_ids:
+      - DEVICE-DEXCOM-G7-USER
+      - DEVICE-DEXCOM-TIME-V3
+      - DEVICE-DEXCOM-EGV-V3
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 252
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - This profile is limited to the United States 10-day G7 system represented through Dexcom API v3; it does not authorize G7 15-day assumptions.
+      - API records must identify transmitterGeneration as g7 and preserve systemTime, displayTime, unit, value, status, and source-device fields before device-dependent rules execute.
+      - Dexcom Clarity CSV, receiver files, and warehouse transformations require separate source mappings even when the physical sensor is G7.
+      - Deterministic profile resolution and official documentation do not establish patient-level detector validity or multi-device clinical generalizability.
+
+  dexcom_g6_aireadi_v3:
+    title: Dexcom G6 records distributed in AI-READI release v3
+    verification_status: project_qualified
+    identity:
+      manufacturer: Dexcom
+      model: G6
+      labeling_region: US
+      source_system: AI-READI release v3
+      source_format: Open mHealth-style JSON normalized to Parquet
+    source_ids:
+      - INTEROP-AIREADI-V3
+      - DEVICE-FDA-G6
+      - DEVICE-DEXCOM-TIME-V3
+      - DEVICE-DEXCOM-EGV-V3
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 240
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Qualification is limited to the AI-READI v3 distribution inspected by this project.
+      - The distributed timestamp fields do not preserve every original device-clock semantic needed to adjudicate all clock conflicts.
+      - This profile does not establish performance or clinical validity in another dataset.
+
+  dexcom_g4_public_jaeb:
+    title: Dexcom G4 PLATINUM readings in public JAEB study tables (Aleppo 2017, Anderson 2016)
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: G4 PLATINUM
+      labeling_region: US
+      source_system: JAEB Center public dataset
+      source_format: Delimited study tables converted to Parquet
+    source_ids:
+      - DEVICE-FDA-G4-USER-2013
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 168
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - The study tables store out-of-range readings as 39 and 401; the conversion marks those values as censored.
+
+  dexcom_g4_public_hall_2018:
+    title: Dexcom G4 readings in the Hall 2018 journal supplement
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: G4 PLATINUM
+      labeling_region: US
+      source_system: PLOS Biology supplementary file
+      source_format: Delimited file converted to Parquet
+    source_ids:
+      - DEVICE-FDA-G4-USER-2013
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 168
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - The device model is taken from the publication.
+
+  dexcom_g6_public_jaeb:
+    title: Dexcom G6 readings in public JAEB study tables (Brown 2019, Lynch 2022, Shah 2019)
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: G6
+      labeling_region: US
+      source_system: JAEB Center public dataset
+      source_format: Delimited study tables converted to Parquet
+    source_ids:
+      - DEVICE-FDA-G6
+      - DEVICE-DEXCOM-CLARITY-EXPORT
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 240
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - For Lynch 2022 and Shah 2019 the device model is taken from the publication.
+      - The study tables store out-of-range readings as 39 and 401; the conversion marks those values as censored.
+
+  dexcom_seven_plus_public_jaeb:
+    title: Dexcom SEVEN PLUS readings, blinded, in the public Weinstock 2016 tables
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: SEVEN PLUS
+      labeling_region: US
+      source_system: JAEB Center public dataset
+      source_format: Delimited study tables converted to Parquet
+    source_ids:
+      - DEVICE-FDA-SEVEN-SSED
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 168
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - The cited FDA summary describes the SEVEN, the predecessor of the SEVEN PLUS under the same approval.
+      - The study table stores out-of-range readings as 39 and 401; the conversion marks those values as censored.
+
+  medtronic_ipro2_public_colas_2019:
+    title: Medtronic iPro2 readings in the Colas 2019 journal supplement
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Medtronic
+      model: iPro2
+      labeling_region: US
+      source_system: PLOS ONE supplementary files
+      source_format: Per-participant delimited files converted to Parquet
+    source_ids:
+      - DEVICE-FDA-IPRO2-SSED
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 144
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - The device model is taken from the publication; the sensor generation and its wear time are not documented in the files.
+      - The values 39 and 401 are this project's codes for censored readings and are not produced by the device.
+
+  dexcom_g6_pro_public_cgmacros:
+    title: Dexcom G6 Pro readings in the CGMacros dataset
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Dexcom
+      model: G6 Pro
+      labeling_region: US
+      source_system: PhysioNet CGMacros 1.0.0
+      source_format: Per-participant delimited files converted to Parquet
+    source_ids:
+      - DEVICE-FDA-G6
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 5
+        expected_interval_lower_minutes: 4.5
+        expected_interval_upper_minutes: 5.5
+        regularity_upper_minutes: 7.5
+        gap_threshold_minutes: 15
+        maximum_wear_hours: 240
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 400
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 401
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - The cited FDA document describes the G6; the professional version is assumed to share its range and cadence.
+
+  abbott_libre_pro_public_cgmacros:
+    title: FreeStyle Libre Pro readings in the CGMacros dataset
+    verification_status: authoritative_documented
+    identity:
+      manufacturer: Abbott
+      model: FreeStyle Libre Pro
+      labeling_region: US
+      source_system: PhysioNet CGMacros 1.0.0
+      source_format: Per-participant delimited files converted to Parquet
+    source_ids:
+      - DEVICE-FDA-LIBREPRO-SSED
+    device_dependent_rule_policy: execute_listed
+    enabled_rule_ids:
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - ANALYSIS-003
+    parameters:
+      acquisition:
+        nominal_interval_minutes: 15
+        expected_interval_lower_minutes: 13.5
+        expected_interval_upper_minutes: 16.5
+        regularity_upper_minutes: 22.5
+        gap_threshold_minutes: 45
+        maximum_wear_hours: 336
+      glucose:
+        reportable_min_mg_dl: 40
+        reportable_max_mg_dl: 500
+        analytical_min_mg_dl: 39
+        analytical_max_mg_dl: 501
+        low_tokens:
+          - low
+          - lo
+        high_tokens:
+          - high
+          - hi
+        primary_censor_mapping_mg_dl:
+          low: 39
+          high: 501
+    limitations:
+      - Parameters come from device documentation, not from inspection of the device or its export software.
+      - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
+      - The values 39 and 501 are this project's codes for readings recorded as LO and HI.

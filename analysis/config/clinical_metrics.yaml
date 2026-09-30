@@ -1,0 +1,530 @@
+# yaml-language-server: $schema=schemas/clinical_metrics.schema.json
+
+clinical_metric_registry:
+  id: cgm-clinical-metric-registry
+  version: 0.2.0
+  last_updated: 2026-08-01
+  primary_population_profile_id: nonpregnant_adults_general
+  primary_estimand_id: reading_proportion
+  source_ids:
+    - CLIN-CGM-CONSENSUS-2017
+    - CLIN-TIR-2019
+    - CLIN-TRIALS-2023
+    - CLIN-ADA-2026
+    - CLIN-GMI-2018
+  claim_boundary: >-
+    The registry fixes the definitions used by this project. Consensus targets
+    are population-specific clinical guidance, not universal research inclusion
+    criteria. Project change thresholds are prespecified descriptive cutoffs,
+    not validated minimal clinically important differences. Reading proportions
+    approximate elapsed time only when sampling regularity is demonstrated.
+    CGM event counts use a separately named observed-sequence estimand; the
+    15-minute onset and recovery criteria are consensus-based, while interval
+    support, gap censoring, and boundary handling are explicit project
+    operationalizations rather than proof of a continuous physiologic course.
+
+estimands:
+  reading_proportion:
+    label: Proportion of retained readings
+    weighting_unit: finite_retained_glucose_reading
+    denominator: count_of_finite_retained_glucose_readings
+    missingness: Missing glucose values and absent intervals contribute neither numerator nor denominator.
+    gap_interpretation: No time is imputed or assigned to an absent interval.
+    represented_minutes: not_defined
+    claim_boundary: Approximates proportion of elapsed time only when interval regularity is demonstrated.
+  bounded_interval_weighted:
+    label: Bounded interval-weighted estimate
+    weighting_unit: bounded_minutes_of_time_support
+    denominator: sum_of_bounded_time_support_minutes
+    missingness: Missing intervals receive no support beyond the declared maximum gap.
+    gap_interpretation: Each reading receives half of adjacent time support, bounded on each side by maximum_gap_minutes.
+    represented_minutes: sum_of_bounded_time_support_minutes
+    claim_boundary: Sensitivity estimand; bounded weighting does not recover unobserved physiology.
+  bounded_regular_grid:
+    label: Bounded regular-grid estimate
+    weighting_unit: finite_value_on_declared_regular_grid
+    denominator: count_of_finite_grid_values
+    missingness: Values are interpolated only within contiguous segments and never across gaps above maximum_gap_minutes.
+    gap_interpretation: Linear interpolation to the participant-anchored regular grid within bounded contiguous segments.
+    represented_minutes: count_of_finite_grid_values_times_expected_interval_minutes
+    claim_boundary: Sensitivity estimand; interpolation does not establish the true glucose trajectory in missing intervals.
+  observed_sequence_event_count:
+    label: Count of qualifying observed-sequence event onsets
+    weighting_unit: qualifying_event_onset
+    denominator: none
+    missingness: Gaps above the declared maximum split sequences; qualifying events touching a split or analysis boundary are retained and flagged as censored.
+    gap_interpretation: No glucose values are interpolated and no physiologic continuity is asserted across a split.
+    represented_minutes: Consecutive readings contribute no more than the declared expected sampling interval; shorter observed spacings contribute their observed spacing, and the final reading contributes one expected interval.
+    claim_boundary: Event start and recovery durations follow consensus, but sampling support, gap handling, and inclusion of boundary-censored events are declared project operationalizations.
+
+event_definitions:
+  hypoglycemia_lt70_observed_sequence:
+    label: Observed-sequence CGM event below 70 mg/dL
+    classification: consensus_definition_with_project_operationalization
+    source_ids: [CLIN-CGM-CONSENSUS-2017, CLIN-TRIALS-2023]
+    expected_interval_minutes_from: analysis.episodes.expected_interval_minutes
+    maximum_gap_minutes_from: analysis.episodes.maximum_gap_minutes
+    onset:
+      comparator: lt
+      threshold_mg_dl: 70
+      minimum_duration_minutes: 15
+      duration_support: bounded_expected_sampling_interval_support
+    recovery:
+      comparator: ge
+      threshold_mg_dl: 70
+      minimum_duration_minutes: 15
+      event_end: first_reading_of_confirmed_recovery_run
+    gaps:
+      policy: split_at_gaps_above_maximum_and_flag_censoring
+      interpolation: none
+      boundary_events: retain_and_flag_left_or_right_censored
+    duplicate_timestamp_policy: stop
+    count_policy: qualifying_onsets_including_boundary_censored
+    nesting: Includes events that also cross below 54 mg/dL.
+    claim_boundary: The 15-minute onset and recovery criteria follow consensus; bounded expected-interval support and censor flags operationalize irregular observational data.
+
+  hypoglycemia_lt54_observed_sequence:
+    label: Observed-sequence clinically significant CGM event below 54 mg/dL
+    classification: consensus_definition_with_project_operationalization
+    source_ids: [CLIN-CGM-CONSENSUS-2017, CLIN-TRIALS-2023]
+    expected_interval_minutes_from: analysis.episodes.expected_interval_minutes
+    maximum_gap_minutes_from: analysis.episodes.maximum_gap_minutes
+    onset:
+      comparator: lt
+      threshold_mg_dl: 54
+      minimum_duration_minutes: 15
+      duration_support: bounded_expected_sampling_interval_support
+    recovery:
+      comparator: ge
+      threshold_mg_dl: 70
+      minimum_duration_minutes: 15
+      event_end: first_reading_of_confirmed_recovery_run
+    gaps:
+      policy: split_at_gaps_above_maximum_and_flag_censoring
+      interpolation: none
+      boundary_events: retain_and_flag_left_or_right_censored
+    duplicate_timestamp_policy: stop
+    count_policy: qualifying_onsets_including_boundary_censored
+    nesting: A below-54 event is treated as a subset of a below-70 event; recovery requires at least 70 mg/dL rather than merely 54 mg/dL.
+    claim_boundary: The below-54 threshold and 15-minute onset and recovery criteria follow consensus; bounded expected-interval support and censor flags operationalize irregular observational data.
+
+population_profiles:
+  nonpregnant_adults_general:
+    label: Many nonpregnant adults with type 1 or type 2 diabetes
+    applicability: General clinical goals; individualization remains necessary.
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+    exclusions:
+      - Pregnancy, which uses different glucose ranges and goals.
+      - Older adults with complex or intermediate health when less stringent goals are appropriate.
+      - Inpatient care and other settings with separately governed targets.
+  older_adults_complex_intermediate:
+    label: Older adults with complex or intermediate health
+    applicability: Less stringent clinical goals summarized by ADA Standards of Care 2026.
+    source_ids: [CLIN-ADA-2026]
+    exclusions:
+      - This profile is not the primary target profile for the present analysis.
+
+metrics:
+  n_records:
+    label: Contributing glucose readings
+    output_field: n_records
+    contract_metric: true
+    classification: project_audit_metric
+    unit: records
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: count_finite
+      field: glucose_mg_dl
+    denominator: none
+    estimand_ids: [reading_proportion]
+    population_profile_ids: []
+    source_ids: []
+    limitations:
+      - Counts observations, not unique time slots; unresolved duplicates increase the count.
+
+  active_days:
+    label: UTC calendar days with a contributing reading
+    output_field: active_days
+    contract_metric: true
+    classification: project_audit_metric
+    unit: days
+    input_fields: [timestamp, glucose_mg_dl]
+    calculation:
+      type: distinct_utc_calendar_dates
+      timestamp_field: timestamp
+    denominator: none
+    estimand_ids: [reading_proportion]
+    population_profile_ids: []
+    source_ids: []
+    limitations:
+      - This is not sensor wear duration and depends on the declared UTC calendar convention.
+
+  record_coverage_pct:
+    label: Expected-reading count ratio
+    output_field: record_coverage_pct
+    contract_metric: true
+    classification: project_audit_metric
+    unit: percent
+    input_fields: [timestamp, glucose_mg_dl]
+    calculation:
+      type: expected_reading_count_ratio
+      numerator: count_of_finite_retained_glucose_readings
+      denominator: analysis_window_minutes_divided_by_expected_interval_minutes
+      multiplier: 100
+      clipping: none
+    denominator: expected_reading_count_in_declared_analysis_window
+    estimand_ids: [reading_proportion]
+    population_profile_ids: []
+    source_ids: []
+    limitations:
+      - May exceed 100% when duplicates or off-grid observations remain.
+      - Is not the clinical percent-active-time metric and must not be used as the ADA 70% active-data criterion.
+
+  mean_glucose:
+    label: Mean glucose
+    output_field: mean_glucose
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: mg/dL
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: arithmetic_mean
+      field: glucose_mg_dl
+    denominator: number_of_contributing_values_or_estimand_weight_sum
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - No standardized clinical goal is assigned to mean glucose in ADA Standards of Care 2026.
+
+  median_glucose:
+    label: Median glucose
+    output_field: median_glucose
+    contract_metric: true
+    classification: project_descriptive_metric
+    unit: mg/dL
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: median
+      field: glucose_mg_dl
+      implementation: exact_in_memory_approximate_arrow
+    denominator: number_of_contributing_values
+    estimand_ids: [reading_proportion]
+    population_profile_ids: []
+    source_ids: []
+    limitations:
+      - The large-dataset Arrow path may use an approximate median; the run manifest must declare the method.
+
+  sd_glucose:
+    label: Sample standard deviation of glucose
+    output_field: sd_glucose
+    contract_metric: true
+    classification: project_descriptive_metric
+    unit: mg/dL
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: estimand_specific_standard_deviation
+      field: glucose_mg_dl
+      reading_proportion_denominator: n_contributing_values_minus_one
+      bounded_regular_grid_denominator: n_contributing_grid_values_minus_one
+      bounded_interval_weighted_denominator: sum_of_bounded_time_support_weights
+    denominator: estimand_specific_sample_or_weight_sum_denominator
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: []
+    source_ids: []
+    limitations:
+      - Returns missing when fewer than two finite readings contribute.
+      - The bounded interval-weighted sensitivity uses its declared analytic weight sum rather than an unweighted degrees-of-freedom correction.
+
+  cv_pct:
+    label: Glucose coefficient of variation
+    output_field: cv_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: coefficient_of_variation
+      numerator_metric_id: sd_glucose
+      denominator_metric_id: mean_glucose
+      multiplier: 100
+      zero_mean_policy: missing
+    denominator: mean_glucose
+    estimand_ids: [reading_proportion]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - Reading proportions and regular-grid estimates use sample SD; the bounded interval-weighted sensitivity uses its declared weighted descriptive SD.
+
+  gmi:
+    label: Glucose management indicator
+    output_field: gmi
+    contract_metric: true
+    classification: evidence_based_derived_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: linear_transform_of_mean_glucose
+      mean_glucose_unit: mg/dL
+      intercept: 3.31
+      slope: 0.02392
+    denominator: inherited_from_mean_glucose
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-GMI-2018, CLIN-ADA-2026]
+    limitations:
+      - GMI approximates A1C at the population-formula level and is not always equivalent to laboratory A1C.
+      - ADA Standards of Care 2026 does not assign a standardized GMI goal.
+
+  tir_70_180_pct:
+    label: Readings or bounded time in target range 70–180 mg/dL
+    output_field: tir_70_180_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: range_proportion
+      lower_mg_dl: 70
+      lower_boundary: inclusive
+      upper_mg_dl: 180
+      upper_boundary: inclusive
+      multiplier: 100
+    denominator: estimand_specific_contributing_readings_or_weight
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - Report as a reading proportion unless a timing-aware estimand is explicitly named.
+
+  titr_70_140_pct:
+    label: Readings or bounded time in tight range 70–140 mg/dL
+    output_field: titr_70_140_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: range_proportion
+      lower_mg_dl: 70
+      lower_boundary: inclusive
+      upper_mg_dl: 140
+      upper_boundary: inclusive
+      multiplier: 100
+    denominator: estimand_specific_contributing_readings_or_weight
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general]
+    source_ids: [CLIN-TRIALS-2023]
+    limitations:
+      - No universal treatment target is assigned by this project.
+
+  tbr_70_pct:
+    label: Readings or bounded time below 70 mg/dL
+    output_field: tbr_70_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: range_proportion
+      upper_mg_dl: 70
+      upper_boundary: exclusive
+      multiplier: 100
+    denominator: estimand_specific_contributing_readings_or_weight
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - Includes readings below 54 mg/dL; level-specific 54–69 mg/dL must be derived separately if required.
+
+  tbr_54_pct:
+    label: Readings or bounded time below 54 mg/dL
+    output_field: tbr_54_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: range_proportion
+      upper_mg_dl: 54
+      upper_boundary: exclusive
+      multiplier: 100
+    denominator: estimand_specific_contributing_readings_or_weight
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - This is the cumulative below-54 metric, not the mutually exclusive 54–69 level.
+
+  tar_180_pct:
+    label: Readings or bounded time above 180 mg/dL
+    output_field: tar_180_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: range_proportion
+      lower_mg_dl: 180
+      lower_boundary: exclusive
+      multiplier: 100
+    denominator: estimand_specific_contributing_readings_or_weight
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - Includes readings above 250 mg/dL; level-specific 181–250 mg/dL must be derived separately if required.
+
+  tar_250_pct:
+    label: Readings or bounded time above 250 mg/dL
+    output_field: tar_250_pct
+    contract_metric: true
+    classification: consensus_standard_metric
+    unit: percent
+    input_fields: [glucose_mg_dl]
+    calculation:
+      type: range_proportion
+      lower_mg_dl: 250
+      lower_boundary: exclusive
+      multiplier: 100
+    denominator: estimand_specific_contributing_readings_or_weight
+    estimand_ids: [reading_proportion, bounded_interval_weighted, bounded_regular_grid]
+    population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
+    source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
+    limitations:
+      - This is the cumulative above-250 metric, not the mutually exclusive 181–250 level.
+
+  hypo70_episodes:
+    label: Governed observed-sequence CGM events below 70 mg/dL
+    output_field: hypo70_episodes
+    contract_metric: false
+    classification: consensus_operationalized_metric
+    unit: episodes
+    input_fields: [timestamp, glucose_mg_dl]
+    calculation:
+      type: governed_event_count
+      event_definition_id: hypoglycemia_lt70_observed_sequence
+    denominator: none
+    estimand_ids: [observed_sequence_event_count]
+    population_profile_ids: [nonpregnant_adults_general]
+    source_ids: [CLIN-CGM-CONSENSUS-2017, CLIN-TRIALS-2023]
+    limitations:
+      - Boundary-censored qualifying sequences are counted and separately flaggable; gaps are never bridged.
+      - The output is not yet part of the primary large-dataset patient-metric contract.
+
+  hypo54_episodes:
+    label: Governed observed-sequence clinically significant CGM events below 54 mg/dL
+    output_field: hypo54_episodes
+    contract_metric: false
+    classification: consensus_operationalized_metric
+    unit: episodes
+    input_fields: [timestamp, glucose_mg_dl]
+    calculation:
+      type: governed_event_count
+      event_definition_id: hypoglycemia_lt54_observed_sequence
+    denominator: none
+    estimand_ids: [observed_sequence_event_count]
+    population_profile_ids: [nonpregnant_adults_general]
+    source_ids: [CLIN-CGM-CONSENSUS-2017, CLIN-TRIALS-2023]
+    limitations:
+      - Below-54 events are nested within below-70 events and require recovery at or above 70 mg/dL for 15 minutes.
+      - Boundary-censored qualifying sequences are counted and separately flaggable; gaps are never bridged.
+      - The output is not yet part of the primary large-dataset patient-metric contract.
+
+clinical_targets:
+  tir_70_180_general:
+    metric_id: tir_70_180_pct
+    population_profile_id: nonpregnant_adults_general
+    comparator: gt
+    threshold: 70
+    unit: percent
+    target_type: consensus_clinical_guidance
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+  cv_general:
+    metric_id: cv_pct
+    population_profile_id: nonpregnant_adults_general
+    comparator: le
+    threshold: 36
+    unit: percent
+    target_type: consensus_clinical_guidance
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+  tbr_70_general:
+    metric_id: tbr_70_pct
+    population_profile_id: nonpregnant_adults_general
+    comparator: lt
+    threshold: 4
+    unit: percent
+    target_type: consensus_clinical_guidance
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+  tbr_54_general:
+    metric_id: tbr_54_pct
+    population_profile_id: nonpregnant_adults_general
+    comparator: lt
+    threshold: 1
+    unit: percent
+    target_type: consensus_clinical_guidance
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+  tar_180_general:
+    metric_id: tar_180_pct
+    population_profile_id: nonpregnant_adults_general
+    comparator: lt
+    threshold: 25
+    unit: percent
+    target_type: consensus_clinical_guidance
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+  tar_250_general:
+    metric_id: tar_250_pct
+    population_profile_id: nonpregnant_adults_general
+    comparator: lt
+    threshold: 5
+    unit: percent
+    target_type: consensus_clinical_guidance
+    source_ids: [CLIN-TIR-2019, CLIN-ADA-2026]
+  tir_70_180_older_complex:
+    metric_id: tir_70_180_pct
+    population_profile_id: older_adults_complex_intermediate
+    comparator: gt
+    threshold: 50
+    unit: percent
+    target_type: population_specific_clinical_guidance
+    source_ids: [CLIN-ADA-2026]
+  tbr_70_older_complex:
+    metric_id: tbr_70_pct
+    population_profile_id: older_adults_complex_intermediate
+    comparator: lt
+    threshold: 1
+    unit: percent
+    target_type: population_specific_clinical_guidance
+    source_ids: [CLIN-ADA-2026]
+
+project_change_thresholds:
+  tir_absolute_change_pp:
+    metric_id: tir_70_180_pct
+    values: [1, 5]
+    unit: percentage_points
+    threshold_type: project_prespecified_descriptive
+    universal_mcid: false
+  tbr70_absolute_change_pp:
+    metric_id: tbr_70_pct
+    values: [0.5, 1]
+    unit: percentage_points
+    threshold_type: project_prespecified_descriptive
+    universal_mcid: false
+  tbr54_absolute_change_pp:
+    metric_id: tbr_54_pct
+    values: [0.25, 0.5]
+    unit: percentage_points
+    threshold_type: project_prespecified_descriptive
+    universal_mcid: false
+  gmi_absolute_change:
+    metric_id: gmi
+    values: [0.3]
+    unit: percentage_points
+    threshold_type: project_prespecified_descriptive
+    universal_mcid: false
+  mean_glucose_absolute_change_mg_dl:
+    metric_id: mean_glucose
+    values: [5, 10]
+    unit: mg/dL
+    threshold_type: project_prespecified_descriptive
+    universal_mcid: false

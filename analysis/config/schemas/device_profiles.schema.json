@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cgm-quality:schema:device-profile-registry:0.1.0",
+  "title": "CGM governed device-profile registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["device_profile_registry", "profiles"],
+  "properties": {
+    "device_profile_registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "version", "last_updated", "default_profile_id",
+        "device_dependent_rule_ids", "standards_alignment", "claim_boundary"
+      ],
+      "properties": {
+        "id": {"const": "cgm-device-profile-registry"},
+        "version": {"type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$"},
+        "last_updated": {"type": "string", "format": "date"},
+        "default_profile_id": {"type": "string", "minLength": 1},
+        "device_dependent_rule_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Z]+-[0-9]{3}$"}
+        },
+        "standards_alignment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["identity", "provenance", "communication"],
+          "properties": {
+            "identity": {"type": "string", "minLength": 1},
+            "provenance": {"type": "string", "minLength": 1},
+            "communication": {"type": "string", "minLength": 1}
+          }
+        },
+        "claim_boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/profile"}
+    }
+  },
+  "$defs": {
+    "nonemptyStringArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title", "verification_status", "identity", "source_ids",
+        "device_dependent_rule_policy", "enabled_rule_ids", "parameters",
+        "limitations"
+      ],
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "verification_status": {
+          "enum": ["unverified", "authoritative_documented", "project_qualified"]
+        },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "manufacturer", "model", "labeling_region", "source_system",
+            "source_format"
+          ],
+          "properties": {
+            "manufacturer": {"type": "string", "minLength": 1},
+            "model": {"type": "string", "minLength": 1},
+            "labeling_region": {"type": "string", "minLength": 1},
+            "source_system": {"type": "string", "minLength": 1},
+            "source_format": {"type": "string", "minLength": 1}
+          }
+        },
+        "source_ids": {"$ref": "#/$defs/nonemptyStringArray"},
+        "device_dependent_rule_policy": {"enum": ["not_executed", "execute_listed"]},
+        "enabled_rule_ids": {"$ref": "#/$defs/nonemptyStringArray"},
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "acquisition": {"$ref": "#/$defs/acquisition"},
+            "glucose": {"$ref": "#/$defs/glucose"}
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "acquisition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nominal_interval_minutes", "expected_interval_lower_minutes",
+        "expected_interval_upper_minutes", "regularity_upper_minutes",
+        "gap_threshold_minutes", "maximum_wear_hours"
+      ],
+      "properties": {
+        "nominal_interval_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "expected_interval_lower_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "expected_interval_upper_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "regularity_upper_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "gap_threshold_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "maximum_wear_hours": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "glucose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reportable_min_mg_dl", "reportable_max_mg_dl",
+        "analytical_min_mg_dl", "analytical_max_mg_dl", "low_tokens",
+        "high_tokens", "primary_censor_mapping_mg_dl"
+      ],
+      "properties": {
+        "reportable_min_mg_dl": {"type": "number"},
+        "reportable_max_mg_dl": {"type": "number"},
+        "analytical_min_mg_dl": {"type": "number"},
+        "analytical_max_mg_dl": {"type": "number"},
+        "low_tokens": {"$ref": "#/$defs/nonemptyStringArray"},
+        "high_tokens": {"$ref": "#/$defs/nonemptyStringArray"},
+        "primary_censor_mapping_mg_dl": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["low", "high"],
+          "properties": {
+            "low": {"type": "number"},
+            "high": {"type": "number"}
+          }
+        }
+      }
+    }
+  }
+}

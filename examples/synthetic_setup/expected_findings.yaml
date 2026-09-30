@@ -1,0 +1,51 @@
+# Frozen independent answer key. The generator must not rewrite this file.
+generation_seed: 20260806
+source_rows: 141
+valid_participants: 3
+deliberately_injected:
+  missing_participant_identifier: 1
+  missing_timestamp: 1
+  exact_duplicate_extra_records: 1
+  same_timestamp_conflict_groups: 1
+  unrecognized_glucose_tokens: 1
+  low_device_states: 1
+  high_device_states: 1
+  out_of_bound_numeric_values: 2
+  participant_gaps_over_15_minutes: 1
+rules:
+  ID-001:
+    result_status: failed
+    finding_count: 1
+    affected_records: 1
+  TIME-001:
+    result_status: failed
+    finding_count: 1
+    affected_records: 1
+  DUP-001:
+    result_status: failed
+    finding_count: 1
+    affected_records: 1
+  VALUE-001:
+    result_status: failed
+    finding_count: 1
+    affected_records: 2
+  VALUE-002:
+    result_status: failed
+    finding_count: 1
+    affected_records: 1
+  VALUE-003:
+    result_status: warning
+    finding_count: 2
+    affected_records: 2
+  VALUE-004:
+    result_status: failed
+    finding_count: 2
+    affected_records: 2
+  COMPLETE-001:
+    result_status: warning
+    finding_count: 1
+    affected_records: 1
+  ANALYSIS-003:
+    result_status: warning
+    finding_count: 2
+    affected_records: 90

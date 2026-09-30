@@ -1,0 +1,226 @@
+policy:
+  id: cgm-cleaning-decision-policy
+  version: 0.1.0
+  title: Governed decision policy for promoting audit findings to deterministic cleaning
+  created: 2026-08-14
+  checklist_id: cgm-data-quality-checklist
+  compatible_checklist_versions:
+    - 0.2.9
+    - 0.2.10
+  compatible_audit_runner_versions:
+    - 0.2.0
+  purpose: >-
+    Encode the action-promotion gate as a machine-readable, human-approved
+    envelope. The decision engine may approve
+    automatic cleaning only for findings that fall entirely inside this
+    envelope; every other finding routes to human review or blocks the
+    pipeline. The engine never upgrades certainty, never invents mechanism,
+    and never widens this envelope at run time.
+  # Gate condition 8: the policy file itself is the recorded human approval for
+  # the automatic envelope. Until a named approver signs it, the decision
+  # engine downgrades every auto_clean_approved verdict to
+  # human_review_required.
+  approval:
+    status: draft            # draft | approved
+    approved_by: ""
+    approved_utc: ""
+    scope_note: >-
+      Approval covers only the record-level deterministic actions listed under
+      auto_clean_rules and standardize_rules, at or below the burden limits,
+      on datasets whose audit ran with a compatible checklist and runner
+      version. It is not clinical validation of any rule.
+
+enforcement:
+  require_policy_approval: true
+  # Fail closed: a finding, status, reason string, or version this policy does
+  # not explicitly classify is routed to human review, never auto-approved.
+  fail_closed_on_unknown: true
+  require_input_fingerprint_match: true
+  require_plan_count_match: true
+  # Device-dependent actions require a resolved device profile whose
+  # registry verification status is one of these evidence-backed classes
+  # (device_profiles.yaml vocabulary). `unverified` never qualifies.
+  accepted_device_verification_statuses:
+    - authoritative_documented
+    - project_qualified
+
+verdicts:
+  blocked: >-
+    A stop-class rule failed, the audit itself was blocked or errored, or
+    versions are incompatible. Nothing proceeds until the underlying problem
+    is resolved.
+  human_review_required: >-
+    At least one finding or condition falls outside the approved automatic
+    envelope. A proposed plan and review packet are produced; cleaning may
+    proceed only with a recorded named human approval.
+  auto_clean_approved: >-
+    Every modifying finding is inside the approved envelope and below the
+    burden limits. The deterministic cleaning engine may run without
+    per-run human intervention.
+  no_cleaning_required: >-
+    No approved modifying action is needed. Analysis-stage review items may
+    still exist and are carried forward.
+
+blocking:
+  # Any of these rules with result_status failed, warning, or error blocks the
+  # pipeline outright (catalog default_action: stop_pipeline).
+  stop_rule_ids:
+    - PROV-001
+    - PROV-002
+    - PROV-003
+    - PRIVACY-001
+  # An audit engine execution error on any rule is a pipeline problem, not a
+  # data decision; it blocks.
+  error_status_blocks: true
+  # File-intake failures leave no trustworthy row population to clean.
+  intake_rule_ids:
+    - FILE-001
+    - FILE-002
+
+# Rules the engine may promote from flag to an applied deterministic action
+# without per-run human approval, provided every condition holds. Certainty
+# must be definite in the checklist; the expected_issue_reason pins the exact
+# detection variant implemented by the audit runner. If any issue row for the
+# rule carries a different reason string, the rule is escalated to human
+# review (a future runner may detect variants this policy has not reviewed).
+auto_clean_rules:
+  TIME-001:
+    action: exclude_record
+    matches_catalog_default: true
+    expected_issue_reason: "Timestamp is missing or could not be parsed."
+    max_affected_record_pct: 2
+    rationale: >-
+      A record without a valid instant can never enter any time-anchored
+      analysis in this framework. Exclusion from the derived layer is
+      representation-level and requires no mechanism claim.
+  VALUE-002:
+    action: exclude_record
+    matches_catalog_default: true
+    expected_issue_reason: "Glucose is missing, nonnumeric, or an unrecognized code."
+    max_affected_record_pct: 2
+    require_verified_device_profile: true
+    rationale: >-
+      Under a verified device profile, recognized censor tokens are already
+      separated from this rule, so remaining tokens are genuinely
+      uninterpretable and cannot enter the declared numeric metric. Under an
+      unverified profile a nonnumeric token could be an uninterpreted
+      censored state, so this action is withheld and routed to review.
+  DUP-001:
+    action: exclude_record
+    keep_rule: first_source_record_index
+    matches_catalog_default: true
+    expected_issue_reason: "Exact duplicate patient-time-glucose group."
+    max_affected_record_pct: 2
+    rationale: >-
+      Deterministic keep-one in a derived layer with removed copies reported,
+      exactly as the decision framework's duplicate row of the analyst matrix
+      permits. No upstream mechanism is claimed.
+  VALUE-001:
+    action: exclude_conflict_group
+    matches_catalog_default: true
+    expected_issue_reason: "More than one distinct glucose value occurs at the same participant timestamp."
+    max_affected_record_pct: 2
+    rationale: >-
+      No member of an internally contradictory group is selected as correct;
+      the whole conflict group is excluded under a named policy and the
+      patient-level burden is reported.
+  VALUE-004:
+    action: exclude_record
+    matches_catalog_default: true
+    expected_issue_reason_prefix: "Numeric glucose is outside the device-profile analytical bounds"
+    max_affected_record_pct: 2
+    require_verified_device_profile: true
+    rationale: >-
+      The numeric representation violates the verified analytical profile.
+      The source value is preserved in the cleaning log; no biological or
+      warehouse mechanism is inferred.
+  ID-001:
+    action: exclude_record
+    matches_catalog_default: false
+    catalog_default_action: quarantine_file
+    override_reason: >-
+      Audit runner 0.2.0 detects only blank or missing record-level
+      participant identifiers (coverage partial; manifest and path identity
+      conflicts are not testable). A record with no identifier cannot be
+      attributed to any participant and can never enter patient-level
+      analysis, so record-level exclusion in the derived layer is
+      deterministic and information-preserving. Whole-file quarantine and any
+      identifier conflict remain human decisions: an issue reason other than
+      the pinned string escalates to human review.
+    expected_issue_reason: "Participant identifier is missing or blank."
+    max_affected_record_pct: 1
+
+# Standardizations applied to retained records in the derived layer. The
+# original representation is always preserved alongside the standardized one.
+standardize_rules:
+  FILE-003:
+    action: standardize
+    matches_catalog_default: true
+    applies_when_result_status: [warning]
+    note: >-
+      A single declared mmol/L unit is converted to mg/dL with the checklist
+      multiplier 18.0. A failed FILE-003 (unsupported or unknown unit) is not
+      standardizable and routes to human review.
+  VALUE-003:
+    action: standardize
+    matches_catalog_default: false
+    catalog_default_action: sensitivity_analysis
+    require_verified_device_profile: true
+    note: >-
+      Recognized Low/High censored states are retained, never deleted. The
+      governed primary numeric mapping (39/401 mg/dL under the device
+      profile) is written to the cleaned numeric field while the original
+      token and censor state are preserved in dedicated fields. The catalog's
+      sensitivity_analysis action is carried forward as a mandatory review
+      item (40/400 and exclusion stress test); it is not resolved by this
+      standardization.
+
+# Findings that do not modify records and do not gate the production of a
+# cleaned layer. They are carried forward verbatim as analysis-stage review
+# items in the decision file, the cleaning manifest, and the report.
+non_blocking_rules:
+  - rule_id: VALUE-003
+    reason: Censored states are preserved; mapping sensitivity is an analysis-stage decision.
+  - rule_id: COMPLETE-001
+    reason: Catalog action is retain; gaps are reported, not repaired.
+  - rule_id: COMPLETE-002
+    reason: Coverage sufficiency is an eligibility decision, not record cleaning.
+  - rule_id: COMPLETE-003
+    reason: Selective-missingness diagnostics are sensitivity analyses.
+  - rule_id: ANALYSIS-002
+    reason: Catalog action is retain_missing; no interpolation is performed.
+  - rule_id: ANALYSIS-003
+    reason: Irregular sampling requires timing-aware metric sensitivity, not record removal.
+  - rule_id: VALUE-005
+    reason: Isolated boundary values are a declared sensitivity policy, not a default exclusion.
+  - rule_id: TIME-002
+    reason: >-
+      Unknown time semantics limit temporal claims but do not make the
+      record-level representation actions unsafe: exclusions and groupings
+      operate on parsed-instant equality, which is invariant to a uniform
+      timezone assumption. The limitation is carried into the manifest.
+
+# Every rule with findings that is not classified above (for example TIME-003
+# nonmonotonic ordering, DUP-002/003/004, BIN-001, TIME-004, SIGNAL-001/002/
+# 003, ID-002, ANALYSIS-001) routes to human_review_required. This is the
+# fail-closed default and needs no enumeration.
+
+burden_limits:
+  # Project safety parameters, not universal clinical standards. Exceeding a
+  # limit does not apply any action; it converts the verdict to
+  # human_review_required with the burden stated in the review packet.
+  max_total_excluded_record_pct: 5
+  max_participant_excluded_record_pct: 20
+  participant_estimate_basis: participant_interval_profile.n_records_with_valid_time
+  note: >-
+    Decision-time totals are upper-bound estimates because one record can
+    match several rules; the cleaning engine reconciles exact per-record and
+    per-participant burden at apply time and stops if an exact value exceeds
+    a limit that the estimate did not.
+
+required_decision_inputs:
+  - quality_summary.csv
+  - quality_issues.parquet
+  - dataset_summary.csv
+  - run_manifest.yaml
+  - input_file_manifest.csv

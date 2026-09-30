@@ -1,0 +1,253 @@
+# Portable project configuration.
+#
+# All paths are relative to this file. The data paths are placeholders and the
+# repository does not include participant-level data. Keep private source paths
+# in an untracked local configuration rather than editing this public file.
+
+project:
+  id: cgm-error-dictionary
+  version: 0.2.9
+  random_seed: 20260730
+  checklist_path: cgm_quality_checklist.yaml
+  checklist_schema_path: schemas/cgm_quality_checklist.schema.json
+  data_contract_path: data_contract.yaml
+  profiles_path: profiles.yaml
+  verification_registry_path: rule_verification.yaml
+  rule_evidence_basis_path: rule_evidence_basis.yaml
+  device_profiles_path: device_profiles.yaml
+  device_profiles_schema_path: schemas/device_profiles.schema.json
+  clinical_metrics_path: clinical_metrics.yaml
+  clinical_metrics_schema_path: schemas/clinical_metrics.schema.json
+  dataset_profile_example_path: dataset_profile.example.yaml
+  dataset_profile_schema_path: schemas/dataset_profile.schema.json
+  interoperability_crosswalk_path: interoperability_crosswalk.yaml
+  interoperability_crosswalk_schema_path: schemas/interoperability_crosswalk.schema.json
+
+datasets:
+  # Raw versus cleaned comparison for the patient-impact analysis.
+  comparison:
+    raw:
+      path: ../data/raw
+      format: parquet
+      columns:
+        patient_id: patient_id
+        timestamp: timestamp
+        glucose: glucose
+    cleaned:
+      path: null
+      format: parquet
+      columns:
+        patient_id: patient_id
+        timestamp: timestamp
+        glucose: glucose
+    issues:
+      path: null
+      format: parquet
+      columns:
+        patient_id: patient_id
+        error_category: error_category
+        rule_id: rule_id
+        action: action
+        record_count: record_count
+        proportion_removed: proportion_removed
+  # Reader for Dexcom G6 JSON files in the format AI-READI distributes (v3).
+  aireadi:
+    release: v3
+    json_root: ../data/source/aireadi_json
+    manifest_path: ../data/source/aireadi_json/manifest.tsv
+    parquet_path: ../data/derived/aireadi_parquet
+    columns:
+      patient_id: patient_id
+      timestamp: timestamp
+      glucose: glucose_mg_dl
+  # Clean reference data into which the injection benchmark inserts known errors.
+  benchmark_reference:
+    parquet_path: ../data/derived/benchmark_reference
+
+analysis:
+  pairing:
+    population_source: raw_anchored
+    analysis_population: paired_computable_metrics
+    raw_only_policy: retain_in_flow_exclude_from_metric_delta
+    cleaned_only_policy: stop_for_lineage_review
+    missing_metric_imputation: none
+    notes:
+      - Participants with computable raw metrics but no computable cleaned metrics remain in cohort-flow outputs and are not silently dropped.
+      - Clinical metric deltas and target crossings use only participants with computable values in both versions.
+      - A participant with computable cleaned metrics but no computable raw metrics stops the run pending lineage review.
+  time_semantics:
+    source_ordering: patient_source_file_source_record_index
+    transmitter_comparison: successive_deltas_within_same_transmitter
+    discrepancy_detection_tolerance_seconds: 1
+    exclusion_minimum_absolute_discrepancy_seconds: 60
+    one_hour_target_seconds: 3600
+    one_hour_tolerance_seconds: 1
+    timestamp_tie_policy: exclude_affected_participant_intact
+    timestamp_repair_policy: none
+    dst_interpretation: calendar_association_only
+  binning:
+    interval_minutes: 5
+    origin_utc: '1970-01-01T00:00:00Z'
+    closure: left_closed_right_open
+    timezone: UTC
+    rounding: floor
+  value005_sensitivity:
+    boundary_values_mg_dl: [39, 401]
+    # Checklist 0.2.10: a neighbor is any reading within the time window; support
+    # requires one within cap_distance of the device cap.
+    cap_reference_mg_dl:
+      low: 40
+      high: 400
+    neighbor_definition: time_window
+    neighbor_window_minutes_each_side: 15
+    cap_distance_mg_dl: 60
+    # Used only when neighbor_definition is row_count.
+    neighbor_count_each_side: 3
+    valid_neighbor_min_mg_dl: 39
+    valid_neighbor_max_mg_dl: 401
+    ordering: patient_then_timestamp
+    timestamp_tie_policy: stop
+    primary_policy: retain_isolated_boundary
+    sensitivity_policy: exclude_isolated_boundary
+  complete003_selective_missingness:
+    interval_minutes: 5
+    gap_onset_minimum_missing_slots: 1
+    ordering: patient_then_canonical_utc_bin
+    terminal_interval_policy: exclude_right_censored
+    bin_collision_policy: stop
+    hour_clock: UTC
+    minimum_stratum_transitions: 30
+    rate_of_change:
+      require_immediately_preceding_bin: true
+      stable_threshold_mg_dl_per_min: 1
+      rapid_threshold_mg_dl_per_min: 2
+    diagnostic_signal:
+      minimum_absolute_risk_difference_pp: 1
+      risk_ratio_lower: 0.67
+      risk_ratio_upper: 1.5
+  window:
+    anchor_source: raw
+    days: 180
+    interval_minutes: 5
+    include_start: true
+    include_end: false
+  glucose:
+    unit: mg/dL
+    valid_min: 39
+    valid_max: 401
+    primary_censor_mapping:
+      low: 39
+      high: 401
+    sensitivity_censor_mapping:
+      low: 40
+      high: 400
+  ranges:
+    very_low_upper_exclusive: 54
+    low_upper_exclusive: 70
+    tight_lower_inclusive: 70
+    tight_upper_inclusive: 140
+    target_lower_inclusive: 70
+    target_upper_inclusive: 180
+    high_lower_exclusive: 180
+    very_high_lower_exclusive: 250
+  episodes:
+    enabled_for_large_dataset: true
+    definition_family: consensus_observed_sequence_v1
+    expected_interval_minutes: 5
+    maximum_gap_minutes: 7.5
+    minimum_event_duration_minutes: 15
+    recovery_threshold_mg_dl: 70
+    minimum_recovery_duration_minutes: 15
+    duration_support: bounded_expected_sampling_interval_support
+    gap_policy: split_at_gaps_above_maximum_and_flag_censoring
+    interpolation: none
+    duplicate_timestamp_policy: stop
+    count_policy: qualifying_onsets_including_boundary_censored
+    sensitivity_count_policy: exclude_any_boundary_censored
+    level_2_nesting_policy: subset_of_below_70_events
+  median_method: approximate_arrow
+  metric_estimands:
+    primary:
+      id: reading_proportion
+      description: Each canonical retained reading receives equal weight.
+      interpretation: Approximates proportion of time when sampling remains sufficiently regular.
+    timing_sensitivity:
+      enabled: true
+      expected_interval_minutes: 5
+      maximum_gap_minutes:
+        - 7.5
+        - 15
+      methods:
+        - id: bounded_interval_weighted
+          description: Each reading receives half of the preceding and following time support, bounded on each side by the maximum gap.
+        - id: bounded_regular_grid
+          description: Linear interpolation to a participant-anchored five-minute grid within contiguous segments only; gaps above the maximum are not bridged.
+      reporting:
+        - Patient interval-regularity distribution
+        - Patient-level metric-difference distribution
+        - Prespecified meaningful-difference counts
+        - Unique consensus-target crossing counts
+      interpretation_limits:
+        - Interpolation is a sensitivity estimand and does not recover unobserved physiology.
+        - Maximum-gap values are project parameters, not universal clinical standards.
+        - Agreement in regularly sampled data does not establish robustness after cleaning-induced gaps.
+  bootstrap:
+    replicates: 5000
+    confidence_level: 0.95
+
+clinical_impact:
+  population_profile_id: nonpregnant_adults_general
+  tir_absolute_change_pp:
+    - 1
+    - 5
+  tbr70_absolute_change_pp:
+    - 0.5
+    - 1
+  tbr54_absolute_change_pp:
+    - 0.25
+    - 0.5
+  gmi_absolute_change:
+    - 0.3
+  mean_glucose_absolute_change_mg_dl:
+    - 5
+    - 10
+  threshold_crossings:
+    tir_pct: 70
+    cv_pct: 36
+    tbr70_pct: 4
+    tbr54_pct: 1
+  threshold_crossing_target_ids:
+    tir_pct: tir_70_180_general
+    cv_pct: cv_general
+    tbr70_pct: tbr_70_general
+    tbr54_pct: tbr_54_general
+  notes:
+    - TIR, CV, TBR70, and TBR54 crossings use consensus clinical targets.
+    - GMI and mean-glucose change cutoffs are prespecified analysis thresholds, not universal minimal clinically important differences.
+
+benchmark:
+  sample_patients: 200
+  injections_per_type: 100
+  eligible_min_records_per_patient: 1000
+  error_types:
+    - exact_duplicate
+    - conflicting_same_timestamp
+    - near_boundary_timestamp
+    - out_of_bound_glucose
+  near_boundary_shift_seconds:
+    - 1
+    - 2
+    - 3
+  out_of_bound_values:
+    - 10
+    - 500
+
+outputs:
+  patient_impact_dir: ../results/patient_impact
+  injection_benchmark_dir: ../results/injection_benchmark
+  configuration_validation_dir: ../results/configuration_validation
+  checklist_csv: ../results/cgm_quality_checklist.csv
+  rule_implementation_matrix_csv: ../results/rule_implementation_matrix.csv
+  rule_evidence_basis_csv: ../results/rule_evidence_basis.csv
+  compression: zstd
+  conversion_workers: 4

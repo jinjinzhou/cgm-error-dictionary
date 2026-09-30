@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cgm-quality:schema:interoperability-crosswalk:0.1.0",
+  "title": "CGM Parquet to HL7 FHIR CGM design crosswalk",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "interoperability_crosswalk",
+    "raw_sensor_reading",
+    "device",
+    "summary",
+    "round_trip_and_submission_limits",
+    "publication_use"
+  ],
+  "properties": {
+    "interoperability_crosswalk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "last_updated",
+        "status",
+        "source_standard",
+        "local_contract",
+        "local_metric_registry",
+        "conformance_claim",
+        "claim_boundary"
+      ],
+      "properties": {
+        "id": {"const": "cgm-parquet-to-hl7-fhir-cgm"},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "last_updated": {"type": "string", "format": "date"},
+        "status": {"const": "design_crosswalk_not_export_validator"},
+        "source_standard": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "package", "version", "fhir_version", "publication_status", "maturity_level", "url", "source_ids"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "package": {"const": "hl7.fhir.uv.cgm"},
+            "version": {"const": "1.0.0"},
+            "fhir_version": {"const": "4.0.1"},
+            "publication_status": {"const": "trial_use"},
+            "maturity_level": {"const": 2},
+            "url": {"type": "string", "format": "uri"},
+            "source_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}
+          }
+        },
+        "local_contract": {"$ref": "#/$defs/localRegistry"},
+        "local_metric_registry": {"$ref": "#/$defs/localRegistry"},
+        "conformance_claim": {"const": false},
+        "claim_boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "raw_sensor_reading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_layer", "source_grain", "target_profile", "loinc_code", "ucum_unit", "field_mappings", "nonnumeric_and_censored_values", "local_provenance_retained_beyond_minimum_profile"],
+      "properties": {
+        "source_layer": {"const": "observations_raw"},
+        "source_grain": {"const": "one_source_cgm_observation"},
+        "target_profile": {"type": "string", "format": "uri"},
+        "loinc_code": {"const": "99504-3"},
+        "ucum_unit": {"const": "mg/dL"},
+        "field_mappings": {"type": "array", "minItems": 3, "items": {"$ref": "#/$defs/fieldMapping"}},
+        "nonnumeric_and_censored_values": {"type": "object", "minProperties": 2},
+        "local_provenance_retained_beyond_minimum_profile": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_profile", "target_represents", "field_mappings", "privacy_boundary"],
+      "properties": {
+        "target_profile": {"type": "string", "format": "uri"},
+        "target_represents": {"const": "cgm_sensor_not_reader_or_app"},
+        "field_mappings": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/fieldMapping"}},
+        "privacy_boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_profile", "reporting_period_target", "reporting_period_policy", "individual_metric_mappings", "times_in_ranges", "currently_unmapped_required_summary_members", "full_summary_export_readiness"],
+      "properties": {
+        "target_profile": {"type": "string", "format": "uri"},
+        "reporting_period_target": {"const": "Observation.effectivePeriod"},
+        "reporting_period_policy": {"type": "string", "minLength": 1},
+        "individual_metric_mappings": {"type": "array", "minItems": 3, "items": {"$ref": "#/$defs/metricMapping"}},
+        "times_in_ranges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target_profile", "parent_loinc_code", "ucum_unit", "components", "invariants"],
+          "properties": {
+            "target_profile": {"type": "string", "format": "uri"},
+            "parent_loinc_code": {"const": "106793-3"},
+            "ucum_unit": {"const": "percent"},
+            "components": {
+              "type": "array",
+              "minItems": 5,
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["component", "loinc_code", "local_expression", "required_metric_ids"],
+                "properties": {
+                  "component": {"enum": ["very_low", "low", "target", "high", "very_high"]},
+                  "loinc_code": {"type": "string", "pattern": "^[0-9]+-[0-9]$"},
+                  "local_expression": {"type": "string", "minLength": 1},
+                  "required_metric_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}
+                }
+              }
+            },
+            "invariants": {"type": "array", "minItems": 3, "items": {"type": "string", "minLength": 1}}
+          }
+        },
+        "currently_unmapped_required_summary_members": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target_profile", "loinc_code", "reason"],
+            "properties": {
+              "target_profile": {"type": "string", "format": "uri"},
+              "loinc_code": {"type": "string", "pattern": "^[0-9]+-[0-9]$"},
+              "reason": {"enum": ["active_days_is_not_days_of_sensor_wear", "record_coverage_pct_is_not_sensor_active_percentage"]}
+            }
+          }
+        },
+        "full_summary_export_readiness": {"const": "blocked_missing_true_days_of_wear_and_sensor_active_percentage"}
+      }
+    },
+    "round_trip_and_submission_limits": {"type": "array", "minItems": 4, "items": {"type": "string", "minLength": 1}},
+    "publication_use": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recommended_claim", "do_not_claim"],
+      "properties": {
+        "recommended_claim": {"type": "string", "minLength": 1},
+        "do_not_claim": {"type": "array", "minItems": 4, "items": {"type": "string", "minLength": 1}}
+      }
+    }
+  },
+  "$defs": {
+    "localRegistry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "path"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "path": {"type": "string", "minLength": 1}
+      }
+    },
+    "fieldMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["local_field", "target_element", "mapping_status"],
+      "properties": {
+        "local_field": {"type": "string", "minLength": 1},
+        "target_element": {"type": "string", "minLength": 1},
+        "mapping_status": {"type": "string", "minLength": 1},
+        "note": {"type": "string", "minLength": 1}
+      }
+    },
+    "metricMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["local_metric_id", "target_profile", "loinc_code", "ucum_unit", "mapping_status"],
+      "properties": {
+        "local_metric_id": {"type": "string", "minLength": 1},
+        "target_profile": {"type": "string", "format": "uri"},
+        "loinc_code": {"type": "string", "pattern": "^[0-9]+-[0-9]$"},
+        "ucum_unit": {"enum": ["mg/dL", "percent", "days"]},
+        "mapping_status": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

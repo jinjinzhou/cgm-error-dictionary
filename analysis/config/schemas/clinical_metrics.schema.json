@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cgm-quality:schema:clinical-metric-registry:0.2.0",
+  "title": "CGM governed clinical-metric registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "clinical_metric_registry", "estimands", "event_definitions", "population_profiles",
+    "metrics", "clinical_targets", "project_change_thresholds"
+  ],
+  "properties": {
+    "clinical_metric_registry": {"$ref": "#/$defs/registryMetadata"},
+    "estimands": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/estimand"}
+    },
+    "event_definitions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/eventDefinition"}
+    },
+    "population_profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/populationProfile"}
+    },
+    "metrics": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/metric"}
+    },
+    "clinical_targets": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/clinicalTarget"}
+    },
+    "project_change_thresholds": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/changeThreshold"}
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "nonemptyStringArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "identifierArray": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/identifier"}
+    },
+    "registryMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "version", "last_updated", "primary_population_profile_id",
+        "primary_estimand_id", "source_ids", "claim_boundary"
+      ],
+      "properties": {
+        "id": {"const": "cgm-clinical-metric-registry"},
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$"
+        },
+        "last_updated": {"type": "string", "format": "date"},
+        "primary_population_profile_id": {"$ref": "#/$defs/identifier"},
+        "primary_estimand_id": {"$ref": "#/$defs/identifier"},
+        "source_ids": {"$ref": "#/$defs/nonemptyStringArray"},
+        "claim_boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "estimand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label", "weighting_unit", "denominator", "missingness",
+        "gap_interpretation", "represented_minutes", "claim_boundary"
+      ],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "weighting_unit": {"type": "string", "minLength": 1},
+        "denominator": {"type": "string", "minLength": 1},
+        "missingness": {"type": "string", "minLength": 1},
+        "gap_interpretation": {"type": "string", "minLength": 1},
+        "represented_minutes": {"type": "string", "minLength": 1},
+        "claim_boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "populationProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "applicability", "source_ids", "exclusions"],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "applicability": {"type": "string", "minLength": 1},
+        "source_ids": {"$ref": "#/$defs/nonemptyStringArray"},
+        "exclusions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "eventDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label", "classification", "source_ids",
+        "expected_interval_minutes_from", "maximum_gap_minutes_from",
+        "onset", "recovery", "gaps", "duplicate_timestamp_policy",
+        "count_policy", "nesting", "claim_boundary"
+      ],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "classification": {"const": "consensus_definition_with_project_operationalization"},
+        "source_ids": {"$ref": "#/$defs/nonemptyStringArray"},
+        "expected_interval_minutes_from": {"type": "string", "minLength": 1},
+        "maximum_gap_minutes_from": {"type": "string", "minLength": 1},
+        "onset": {"$ref": "#/$defs/eventOnset"},
+        "recovery": {"$ref": "#/$defs/eventRecovery"},
+        "gaps": {"$ref": "#/$defs/eventGaps"},
+        "duplicate_timestamp_policy": {"const": "stop"},
+        "count_policy": {"const": "qualifying_onsets_including_boundary_censored"},
+        "nesting": {"type": "string", "minLength": 1},
+        "claim_boundary": {"type": "string", "minLength": 1}
+      }
+    },
+    "eventOnset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comparator", "threshold_mg_dl", "minimum_duration_minutes",
+        "duration_support"
+      ],
+      "properties": {
+        "comparator": {"const": "lt"},
+        "threshold_mg_dl": {"type": "number"},
+        "minimum_duration_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "duration_support": {"const": "bounded_expected_sampling_interval_support"}
+      }
+    },
+    "eventRecovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comparator", "threshold_mg_dl", "minimum_duration_minutes",
+        "event_end"
+      ],
+      "properties": {
+        "comparator": {"const": "ge"},
+        "threshold_mg_dl": {"type": "number"},
+        "minimum_duration_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "event_end": {"const": "first_reading_of_confirmed_recovery_run"}
+      }
+    },
+    "eventGaps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy", "interpolation", "boundary_events"],
+      "properties": {
+        "policy": {"const": "split_at_gaps_above_maximum_and_flag_censoring"},
+        "interpolation": {"const": "none"},
+        "boundary_events": {"const": "retain_and_flag_left_or_right_censored"}
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label", "output_field", "contract_metric", "classification", "unit",
+        "input_fields", "calculation", "denominator", "estimand_ids",
+        "population_profile_ids", "source_ids", "limitations"
+      ],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "output_field": {"$ref": "#/$defs/identifier"},
+        "contract_metric": {"type": "boolean"},
+        "classification": {
+          "enum": [
+            "consensus_standard_metric", "evidence_based_derived_metric",
+            "project_audit_metric", "project_descriptive_metric",
+            "project_algorithm", "consensus_operationalized_metric"
+          ]
+        },
+        "unit": {"type": "string", "minLength": 1},
+        "input_fields": {"$ref": "#/$defs/identifierArray"},
+        "calculation": {"$ref": "#/$defs/calculation"},
+        "denominator": {"type": "string", "minLength": 1},
+        "estimand_ids": {"$ref": "#/$defs/identifierArray"},
+        "population_profile_ids": {"$ref": "#/$defs/identifierArray"},
+        "source_ids": {"$ref": "#/$defs/nonemptyStringArray"},
+        "limitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "count_finite", "distinct_utc_calendar_dates",
+            "expected_reading_count_ratio", "arithmetic_mean", "median",
+            "estimand_specific_standard_deviation", "coefficient_of_variation",
+            "linear_transform_of_mean_glucose", "range_proportion",
+            "governed_event_count"
+          ]
+        },
+        "field": {"$ref": "#/$defs/identifier"},
+        "timestamp_field": {"$ref": "#/$defs/identifier"},
+        "numerator": {"type": "string", "minLength": 1},
+        "denominator": {"type": "string", "minLength": 1},
+        "multiplier": {"type": "number"},
+        "clipping": {"enum": ["none"]},
+        "implementation": {"type": "string", "minLength": 1},
+        "reading_proportion_denominator": {"type": "string", "minLength": 1},
+        "bounded_regular_grid_denominator": {"type": "string", "minLength": 1},
+        "bounded_interval_weighted_denominator": {"type": "string", "minLength": 1},
+        "numerator_metric_id": {"$ref": "#/$defs/identifier"},
+        "denominator_metric_id": {"$ref": "#/$defs/identifier"},
+        "zero_mean_policy": {"enum": ["missing"]},
+        "mean_glucose_unit": {"enum": ["mg/dL", "mmol/L"]},
+        "intercept": {"type": "number"},
+        "slope": {"type": "number"},
+        "lower_mg_dl": {"type": "number"},
+        "lower_boundary": {"enum": ["inclusive", "exclusive"]},
+        "upper_mg_dl": {"type": "number"},
+        "upper_boundary": {"enum": ["inclusive", "exclusive"]},
+        "comparator": {"enum": ["lt", "le", "gt", "ge"]},
+        "threshold_mg_dl": {"type": "number"},
+        "maximum_gap_minutes_from": {"type": "string", "minLength": 1},
+        "event_definition_id": {"$ref": "#/$defs/identifier"}
+      }
+    },
+    "clinicalTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_id", "population_profile_id", "comparator", "threshold",
+        "unit", "target_type", "source_ids"
+      ],
+      "properties": {
+        "metric_id": {"$ref": "#/$defs/identifier"},
+        "population_profile_id": {"$ref": "#/$defs/identifier"},
+        "comparator": {"enum": ["lt", "le", "gt", "ge"]},
+        "threshold": {"type": "number"},
+        "unit": {"type": "string", "minLength": 1},
+        "target_type": {
+          "enum": [
+            "consensus_clinical_guidance",
+            "population_specific_clinical_guidance"
+          ]
+        },
+        "source_ids": {"$ref": "#/$defs/nonemptyStringArray"}
+      }
+    },
+    "changeThreshold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_id", "values", "unit", "threshold_type", "universal_mcid"
+      ],
+      "properties": {
+        "metric_id": {"$ref": "#/$defs/identifier"},
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "number", "exclusiveMinimum": 0}
+        },
+        "unit": {"type": "string", "minLength": 1},
+        "threshold_type": {"const": "project_prespecified_descriptive"},
+        "universal_mcid": {"const": false}
+      }
+    }
+  }
+}

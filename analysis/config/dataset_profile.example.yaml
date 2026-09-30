@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=schemas/dataset_profile.schema.json
+
+project: example_cgm_study
+
+input:
+  path: data/cgm
+  format: parquet
+
+columns:
+  patient_id: participant_id
+  timestamp: reading_time
+  glucose: glucose_mg_dl
+
+time:
+  # Use an IANA timezone such as America/Los_Angeles only when documented.
+  timezone: unknown
+  # Examples: offset_aware_instant, local_wall_time, unknown.
+  timestamp_semantics: unknown
+
+# Select a governed source-specific profile. Keep `unverified` until the actual
+# device, labeling region, and export source have been confirmed.
+device:
+  profile_id: unverified
+
+# Use mg/dL or mmol/L. Do not infer the unit from the numeric range alone.
+glucose_unit: mg/dL
+profile: conservative_cgm_v1
+mode: audit_only
+output_directory: results/cgm_quality
+
+execution:
+  # Safe default for both small and large Parquet collections. Every row for a
+  # participant is placed in the same temporary partition before checks run.
+  engine: partitioned_hash
+  batch_size: 500000
+  # The audit stops rather than sampling if a temporary participant partition
+  # exceeds this declared memory limit.
+  max_rows_per_bucket: 5000000
+  # metadata is faster; use md5 for a publication or archived release.
+  input_fingerprint: metadata
+  # Temporary partitions contain identifiers and are removed after the run.
+  keep_staging: false
+  # Leave false until the footer-only preflight confirms that the output path
+  # is access-controlled for identifiable data. The full runner will refuse to
+  # start while this field is explicitly false.
+  protected_output_confirmed: false
+  # Conservative preflight storage planning: 3x compressed input for temporary
+  # partitions plus 1x for reports and issue outputs. Increase when warranted.
+  staging_storage_multiplier: 3
+  output_storage_multiplier: 1

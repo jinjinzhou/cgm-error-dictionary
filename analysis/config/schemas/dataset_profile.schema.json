@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cgm-quality:schema:dataset-profile:0.2.0",
+  "title": "CGM quality-audit dataset profile",
+  "description": "Analyst-supplied mapping and safe execution settings for a Parquet CGM quality audit. The master rule catalog and run results are stored separately.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "input",
+    "columns",
+    "time",
+    "device",
+    "glucose_unit",
+    "profile",
+    "mode",
+    "output_directory",
+    "execution"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short project or study identifier."
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "format"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A Parquet file or directory, resolved relative to this profile when not absolute."
+        },
+        "format": {
+          "const": "parquet"
+        }
+      }
+    },
+    "columns": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "required": ["patient_id", "timestamp", "glucose"],
+      "properties": {
+        "patient_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Source column mapped to the canonical participant identifier."
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Source column mapped to the canonical observation timestamp."
+        },
+        "glucose": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Source column mapped to the canonical glucose value or source token."
+        }
+      }
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timezone", "timestamp_semantics"],
+      "properties": {
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "IANA timezone when documented; otherwise use unknown."
+        },
+        "timestamp_semantics": {
+          "type": "string",
+          "enum": [
+            "offset_aware_instant",
+            "local_wall_time",
+            "device_system_clock",
+            "unknown"
+          ],
+          "description": "Declared meaning of the source timestamp, not an inference from its appearance."
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile_id"],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier resolved against the governed device-profile registry; use unverified until source identity is confirmed."
+        }
+      }
+    },
+    "glucose_unit": {
+      "type": "string",
+      "enum": ["mg/dL", "mmol/L"],
+      "description": "Declared source unit; never infer it from the numeric range alone."
+    },
+    "profile": {
+      "type": "string",
+      "enum": ["conservative_cgm_v1", "structural_screen_v1"]
+    },
+    "mode": {
+      "const": "audit_only",
+      "description": "The released reference runners are audit-only and do not apply catalog actions."
+    },
+    "output_directory": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Directory for a new run; it must not equal or sit inside the input directory."
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine"],
+      "properties": {
+        "engine": {
+          "type": "string",
+          "enum": ["in_memory", "partitioned_hash"]
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_rows_in_memory": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_rows_per_bucket": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hash_buckets": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "input_fingerprint": {
+          "type": "string",
+          "enum": ["metadata", "md5"]
+        },
+        "keep_staging": {
+          "type": "boolean"
+        },
+        "protected_output_confirmed": {
+          "type": "boolean"
+        },
+        "staging_storage_multiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "output_storage_multiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "engine": {"const": "in_memory"}
+            },
+            "required": ["engine"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "required": ["max_rows_in_memory"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "engine": {"const": "partitioned_hash"}
+            },
+            "required": ["engine"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "required": [
+              "batch_size",
+              "max_rows_per_bucket",
+              "input_fingerprint",
+              "keep_staging",
+              "protected_output_confirmed",
+              "staging_storage_multiplier",
+              "output_storage_multiplier"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+---
+title: "Synthetic CGM quality-audit walkthrough"
+subtitle: "Analyst intake → generated YAML → deterministic audit"
+output:
+  html_document:
+    toc: true
+    number_sections: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+suppressPackageStartupMessages({
+  library(arrow)
+  library(data.table)
+  library(knitr)
+  library(yaml)
+})
+
+locate_example <- function() {
+  candidates <- normalizePath(
+    c(".", "examples/synthetic_setup", "../examples/synthetic_setup"),
+    mustWork = FALSE
+  )
+  matches <- candidates[file.exists(file.path(candidates, "analyst_intake.csv"))]
+  if (!length(matches)) stop("Could not locate examples/synthetic_setup.")
+  matches[[1]]
+}
+
+example_dir <- locate_example()
+verification <- read_yaml(file.path(example_dir, "results", "verification.yaml"))
+stopifnot(identical(verification$status, "passed"))
+intake_review <- read_yaml(file.path(example_dir, "intake_review.generated.yaml"))
+run_pointer <- read_yaml(file.path(example_dir, "results", "latest_run.yaml"))
+run_dir <- run_pointer$output_directory
+dataset <- fread(file.path(run_dir, "dataset_summary.csv"))
+summary <- fread(file.path(run_dir, "quality_summary.csv"))
+issues <- read_parquet(file.path(run_dir, "quality_issues.parquet"))
+```
+
+# What this demonstrates
+
+An analyst supplies plain-language answers in a CSV intake form. R converts
+those answers into the dataset-profile YAML required by the existing audit.
+The analyst does not rewrite the checklist and does not need to understand YAML
+syntax before beginning.
+
+```text
+Analyst answers → generated dataset YAML → existing R audit → structured results
+```
+
+This example is entirely synthetic and needs no database or cloud connection.
+
+# Step 1: review the analyst’s answers
+
+```{r show-intake}
+intake <- fread(file.path(example_dir, "analyst_intake.csv"))
+kable(intake[, .(question, answer)])
+```
+
+These answers describe the data source, column meanings, device context,
+glucose unit, timestamp meaning, and output approval. They do not change any
+checklist rule or ask the analyst to select memory parameters.
+
+The software then inspected only the Parquet schema and file footers. It found
+`r intake_review$automatically_observed$parquet_files` file,
+`r intake_review$automatically_observed$parquet_rows` rows, and
+`r intake_review$automatically_observed$schema_variants` schema variant. It did
+not read glucose values or participant identifiers during this intake step.
+
+# Step 2: inspect the generated YAML
+
+```{r show-yaml}
+cat(paste(
+  readLines(file.path(example_dir, "dataset_profile.generated.yaml")),
+  collapse = "\n"
+))
+```
+
+R generated this file using `02_generate_profile_from_intake.R`. A future
+interactive form or agent can collect the same answers and call the same
+deterministic generator.
+
+The following settings were selected automatically rather than requested from
+the analyst:
+
+```{r automatic-settings}
+automatic <- data.table(
+  setting = names(intake_review$automatically_selected),
+  value = vapply(
+    intake_review$automatically_selected,
+    as.character,
+    character(1)
+  )
+)
+kable(automatic)
+```
+
+Column existence is machine-checkable, but column meaning is not. The analyst
+must still confirm that `person_key`, `reading_time_utc`, and `glucose_value`
+mean what the intake says they mean.
+
+# Step 3: understand the synthetic dataset
+
+The dataset contains `r dataset$rows` rows and `r dataset$valid_participants`
+valid synthetic participant identifiers. Known problems were deliberately
+inserted: a missing identifier, a missing timestamp, an exact duplicate, a
+same-time glucose conflict, an unrecognized value, Low/High device states, two
+out-of-bound values, and a long gap.
+
+No cleaned dataset was created.
+
+# Step 4: review the audit findings
+
+```{r findings}
+display <- summary[
+  finding_count > 0,
+  .(
+    rule_id,
+    label,
+    execution_coverage,
+    result_status,
+    finding_count,
+    affected_records,
+    affected_participants
+  )
+]
+kable(display)
+```
+
+The verification script requires all deliberately testable findings to appear.
+If a future code change causes an expected finding to disappear, the example
+stops instead of silently producing a different result.
+
+# Step 5: distinguish findings from actions
+
+```{r actions}
+action_summary <- as.data.table(issues)[, .(
+  issue_rows = .N,
+  configured_action = paste(sort(unique(action)), collapse = "; "),
+  action_was_applied = any(action_applied)
+), by = rule_id]
+kable(action_summary)
+```
+
+The audit reports configured responses but applies none of them. This is the
+important separation between detecting a possible problem and deciding whether
+records should be removed, retained, recoded, or reviewed.
+
+# What changes for a real dataset
+
+The checklist, intake-to-YAML generator, audit logic, and result interpretation
+remain the same. Only the execution location and data-access layer change:
+
+1. Run R inside the environment your data-use agreement approves.
+2. Use a non-root, least-privilege compute identity.
+3. Point the generated private profile to protected Parquet storage.
+4. Keep participant-level issue output inside the approved environment.
+5. Share only privacy-reviewed aggregate tables.
+
+# Reproducibility record
+
+```{r session-info}
+sessionInfo()
+```

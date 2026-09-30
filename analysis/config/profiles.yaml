@@ -1,0 +1,73 @@
+profile_catalog:
+  id: cgm-quality-profiles
+  version: 0.1.1
+  default_profile: conservative_cgm_v1
+  checklist_id: cgm-data-quality-checklist
+  supported_modes:
+    - audit_only
+    - apply_approved_deterministic_actions
+
+profiles:
+  conservative_cgm_v1:
+    title: Conservative CGM quality assessment
+    intended_user: Analyst who needs safe defaults and may have limited CGM experience.
+    description: Run every applicable rule, preserve all findings, and avoid automatic removal for probable or possible artifacts.
+    rule_selection: all_applicable
+    default_mode: audit_only
+    certainty_policy:
+      definite: apply_action_only_when_mode_allows
+      probable: flag_and_review
+      possible: flag_and_review
+    stop_rules:
+      - FILE-001
+      - FILE-002
+      - PROV-001
+      - PROV-002
+      - PROV-003
+      - PRIVACY-001
+    metric_estimand:
+      primary: reading_proportion
+      require_interval_regularity: true
+      # Project safety parameter, not a universal clinical standard.
+      minimum_pct_intervals_within_device_regularity: 99
+      timing_sensitivities:
+        - bounded_interval_weighted
+        - bounded_regular_grid
+      maximum_gap_minutes: [7.5, 15]
+    parameter_overrides: {}
+
+  structural_screen_v1:
+    title: Minimal structural CGM screen
+    intended_user: Analyst performing ingestion QA before clinical interpretation.
+    description: Check files, identifiers, timestamps, duplicates, glucose validity, coverage, and provenance without signal-artifact adjudication.
+    enabled_rule_ids:
+      - FILE-001
+      - FILE-002
+      - FILE-003
+      - ID-001
+      - TIME-001
+      - TIME-002
+      - TIME-003
+      - DUP-001
+      - VALUE-001
+      - VALUE-002
+      - VALUE-003
+      - VALUE-004
+      - COMPLETE-001
+      - COMPLETE-002
+      - ANALYSIS-003
+      - ANALYSIS-004
+      - ANALYSIS-005
+      - PROV-001
+      - PROV-002
+      - PROV-003
+      - PRIVACY-001
+    default_mode: audit_only
+    certainty_policy:
+      definite: flag_and_report
+      probable: flag_and_review
+      possible: flag_and_review
+    metric_estimand:
+      # Project safety parameter, not a universal clinical standard.
+      minimum_pct_intervals_within_device_regularity: 99
+    parameter_overrides: {}

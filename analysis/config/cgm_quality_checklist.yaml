@@ -1,0 +1,1099 @@
+checklist:
+  id: cgm-data-quality-checklist
+  version: 0.2.10
+  schema_version: 0.2.0
+  title: Continuous Glucose Monitoring Data Quality Taxonomy and Action Checklist
+  created: 2026-07-30
+  intended_use:
+    - research data warehouses
+    - device exports
+    - multicenter observational studies
+    - clinical-metric derivation
+    - machine-learning feature preparation
+  principles:
+    - Preserve an immutable raw layer.
+    - Separate detection from correction.
+    - Distinguish definite errors from probable artifacts and plausible physiology.
+    - Do not silently delete or overwrite observations.
+    - Apply identical analysis windows to raw and cleaned data.
+    - Declare whether range metrics estimate proportions of readings, bounded duration, or a regularized grid.
+    - Report counts and rates by rule, participant, day, device, and source.
+    - Record rule versions, parameters, input-output lineage, and sensitivity analyses.
+  certainty_levels:
+    definite: Directly violates a stable schema, identity, temporal, or domain rule.
+    probable: Strong artifact signature, but contextual evidence is still required.
+    possible: May be artifact or physiology; retain or review unless independently verified.
+  actions:
+    - retain
+    - standardize
+    - correct
+    - exclude_record
+    - exclude_conflict_group
+    - quarantine_file
+    - manual_review
+    - sensitivity_analysis
+    - retain_missing
+    - stop_pipeline
+  scopes:
+    - analysis
+    - conflict_group
+    - file
+    - file_or_dataset
+    - file_or_record
+    - local_window
+    - participant_or_dataset
+    - participant_session
+    - participant_window
+    - pipeline
+    - processing_run
+    - record
+    - record_or_file
+    - record_pair
+    - within_bin_group
+  severities:
+    critical: The finding can invalidate the dataset, pipeline, privacy protection, or a core clinical interpretation.
+    high: The finding can materially bias important analyses or participant classifications.
+    medium: The finding is localized or uncertain but requires reporting, review, or sensitivity analysis.
+  automation_levels:
+    full: The detection can run deterministically when its required fields are available.
+    conditional: The detection can run only when device, session, or contextual prerequisites are satisfied.
+    manual: Human assessment is required to detect or adjudicate the finding.
+  implementation_statuses:
+    implemented: Code in this repository detects the error and a synthetic test shows it working.
+    proposed: Defined, but no working detector or synthetic test yet.
+  result_statuses:
+    - passed
+    - failed
+    - warning
+    - error
+    - not_applicable
+    - skipped
+  action_families:
+    retain: retain
+    standardize: modify
+    correct: modify
+    exclude_record: exclude
+    exclude_conflict_group: exclude
+    quarantine_file: quarantine
+    manual_review: review
+    sensitivity_analysis: analyze
+    retain_missing: retain
+    stop_pipeline: halt
+  governance_defaults:
+    owner: project_team
+    introduced_version: 0.2.0
+    last_reviewed: 2026-09-13
+    override_requires_reason: true
+    detection_action_separation_required: true
+    raw_overwrite_permitted: false
+    evidence_registry: evidence_registry.yaml
+    verification_registry: rule_verification.yaml
+  required_audit_fields:
+    - rule_id
+    - checklist_version
+    - patient_id
+    - source_file
+    - source_record_id
+    - original_timestamp
+    - original_glucose
+    - standardized_timestamp
+    - standardized_glucose
+    - error_category
+    - certainty
+    - action
+    - action_reason
+    - processing_run_id
+    - software_version
+
+rules:
+  - id: FILE-001
+    label: Unreadable, truncated, or malformed source file
+    category: file_schema
+    scope: file
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields: []
+    detection: Parse failure, premature end-of-file, invalid Parquet footer, or invalid JSON structure.
+    parameters: {}
+    default_action: quarantine_file
+    modifies: inclusion_status
+    clinical_risk:
+      - silent participant or time-period loss
+      - biased coverage
+    report:
+      - files_failed
+      - expected_and_observed_bytes
+      - parser_error
+
+  - id: FILE-002
+    label: Required field missing or schema drift
+    category: file_schema
+    scope: file
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Required field absent, renamed without mapping, retyped, or nested at an unexpected path.
+    parameters:
+      allow_explicit_column_mapping: true
+    default_action: quarantine_file
+    modifies: inclusion_status
+    clinical_risk:
+      - wrong grain
+      - invalid joins
+      - incomplete cohort
+    report:
+      - expected_schema
+      - observed_schema
+      - affected_files
+
+  - id: FILE-003
+    label: Glucose unit missing or inconsistent
+    category: file_schema
+    scope: file_or_record
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - glucose
+      - glucose_unit
+    detection: Unit is absent, not recognized, or changes between mg/dL and mmol/L without explicit conversion.
+    parameters:
+      canonical_unit: mg/dL
+      mmol_l_to_mg_dl_multiplier: 18.0
+    default_action: standardize
+    modifies: glucose
+    clinical_risk:
+      - catastrophic range misclassification
+      - invalid mean glucose and GMI
+    report:
+      - records_by_original_unit
+      - conversion_count
+
+  - id: ID-001
+    label: Missing, malformed, or inconsistent participant identifier
+    category: identity_session
+    scope: record_or_file
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+    detection: Participant identifier is missing, malformed, or disagrees with the manifest or file path.
+    parameters: {}
+    default_action: quarantine_file
+    modifies: identity_or_inclusion_status
+    clinical_risk:
+      - participant misclassification
+      - cross-participant data leakage
+    report:
+      - records_missing_id
+      - files_with_id_conflict
+
+  - id: ID-002
+    label: Overlapping or inconsistent device and sensor sessions
+    category: identity_session
+    scope: participant_session
+    severity: high
+    certainty: probable
+    implementation_status: proposed
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+    detection: When stable device, transmitter, sensor, observation, or upload lineage is available, concurrent or parallel sessions have incompatible identifiers or implausible overlap without a documented replacement.
+    parameters:
+      lineage_identifier_candidates:
+        - sensor_id
+        - transmitter_id
+        - source_device_id
+        - device_id
+        - observation_id
+        - upload_id
+      minimum_available_lineage_identifiers: 1
+      permitted_overlap_minutes: 15
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - duplicated exposure time
+      - conflicting trajectories
+    report:
+      - overlapping_sessions
+      - affected_participants
+      - lineage_identifiers_used
+      - lineage_availability
+
+  - id: TIME-001
+    label: Missing or unparseable timestamp
+    category: timestamp
+    scope: record
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - timestamp
+    detection: Timestamp is null, outside the supported format, or cannot be mapped to a valid instant.
+    parameters:
+      canonical_timezone: UTC
+    default_action: exclude_record
+    modifies: inclusion_status
+    clinical_risk:
+      - incorrect temporal ordering
+      - unusable time-in-range denominator
+    report:
+      - records_with_invalid_timestamp
+
+  - id: TIME-002
+    label: Local-time, UTC, timezone, or daylight-saving inconsistency
+    category: timestamp
+    scope: participant_session
+    severity: high
+    certainty: probable
+    implementation_status: implemented
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - source_record_index
+      - transmitter_time
+      - transmitter_id
+      - timezone
+    detection: In source acquisition order, the timestamp delta disagrees materially with the same-transmitter delta, or repeated or missing clock hours align with a timezone-transition calendar signature. Calendar alignment is an association and does not prove mechanism.
+    parameters:
+      preserve_original_local_time: true
+      preserve_utc_time: true
+      require_iana_timezone: true
+      source_ordering: patient_source_file_source_record_index
+      discrepancy_detection_tolerance_seconds: 1
+      exclusion_minimum_absolute_discrepancy_seconds: 60
+      one_hour_target_seconds: 3600
+      one_hour_tolerance_seconds: 1
+      dst_interpretation: calendar_association_only
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - shifted daily profiles
+      - false duplication
+      - incorrect meal or sleep alignment
+    report:
+      - affected_sessions
+      - observed_offsets
+      - clock_delta_discrepancies
+      - dst_calendar_associations
+
+  - id: TIME-003
+    label: Nonmonotonic or reverse temporal ordering
+    category: timestamp
+    scope: participant_session
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - source_record_index
+    detection: Timestamp decreases within immutable source acquisition order, including a decrease while the same transmitter clock moves forward, or start time is later than end time.
+    parameters:
+      ordering: patient_source_file_source_record_index
+      preserve_source_order: true
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - invalid sequence modeling
+      - incorrect episodes
+    report:
+      - reverse_intervals
+      - affected_sessions
+
+  - id: DUP-001
+    label: Exact duplicate observation
+    category: duplicate_conflict
+    scope: record
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - display_time
+      - system_time
+      - glucose
+    detection: Patient ID, display time, system or transmitter time, glucose value, and stable source lineage are identical. Same timestamp and glucose alone are insufficient when source order or a device clock shows distinct acquisitions.
+    parameters:
+      keep: first_by_stable_source_order
+    default_action: exclude_record
+    modifies: inclusion_status
+    clinical_risk:
+      - overweighted glucose states
+      - biased time in range and episode counts
+    report:
+      - duplicate_records
+      - duplicate_groups
+      - affected_participants
+
+  - id: DUP-002
+    label: Same display-time bin mapped to different system-time bins
+    category: duplicate_conflict
+    scope: conflict_group
+    severity: high
+    certainty: probable
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - display_time
+      - system_time
+    detection: Within patient and five-minute display-time bin, system-time bins differ.
+    parameters:
+      bin_minutes: 5
+    default_action: exclude_conflict_group
+    modifies: inclusion_status
+    clinical_risk:
+      - duplicate or time-shifted uploads
+      - loss of temporal ordering
+    report:
+      - conflict_records
+      - conflict_groups
+      - system_time_span
+
+  - id: DUP-003
+    label: Same system-time bin mapped to different display-time bins
+    category: duplicate_conflict
+    scope: conflict_group
+    severity: high
+    certainty: probable
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - display_time
+      - system_time
+    detection: Within patient and five-minute system-time bin, display-time bins differ.
+    parameters:
+      bin_minutes: 5
+    default_action: exclude_conflict_group
+    modifies: inclusion_status
+    clinical_risk:
+      - timezone or upload shift
+      - incorrect temporal placement
+    report:
+      - conflict_records
+      - conflict_groups
+      - display_time_span
+
+  - id: DUP-004
+    label: Repeated glucose sequence with a fixed time shift
+    category: duplicate_conflict
+    scope: participant_session
+    severity: high
+    certainty: probable
+    implementation_status: implemented
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Two distinct, regularly sampled glucose windows have high value agreement after a constant temporal offset.
+    parameters:
+      minimum_sequence_length: 12
+      minimum_value_agreement: 0.95
+      expected_interval_minutes: 5
+      interval_tolerance_seconds: 1
+      require_non_overlapping_windows: true
+      candidate_shift_minutes:
+        - 60
+        - 300
+        - 1440
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - duplicated days or sessions
+      - distorted variability
+    report:
+      - candidate_sequences
+      - estimated_shift
+      - agreement
+      - representative_nonoverlapping_bounds
+      - maximal_matching_run_bounds
+
+  - id: VALUE-001
+    label: Conflicting glucose values at the same patient and timestamps
+    category: glucose_value
+    scope: conflict_group
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - display_time
+      - system_time
+      - glucose
+    detection: Multiple records share patient, display time, and system time but have different glucose values.
+    parameters: {}
+    default_action: exclude_conflict_group
+    modifies: inclusion_status
+    clinical_risk:
+      - arbitrary glucose selection
+      - biased clinical metrics
+    report:
+      - conflict_groups
+      - within_group_glucose_range
+
+  - id: VALUE-002
+    label: Missing, null, or nonnumeric glucose
+    category: glucose_value
+    scope: record
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - glucose
+    detection: Glucose is null, empty, not numeric, or not a recognized censored-value code.
+    parameters:
+      recognized_censored_values:
+        - Low
+        - High
+        - LO
+        - HI
+    default_action: exclude_record
+    modifies: inclusion_status
+    clinical_risk:
+      - biased completeness
+      - invalid numeric summaries
+    report:
+      - missing_glucose_records
+      - unrecognized_codes
+
+  - id: VALUE-003
+    label: Censored device value represented as Low or High
+    category: glucose_value
+    scope: record
+    severity: medium
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - glucose_original
+    detection: Original device output is a recognized lower- or upper-censoring code.
+    parameters:
+      primary_mapping_mg_dl:
+        low: 39
+        high: 401
+      sensitivity_mapping_mg_dl:
+        low: 40
+        high: 400
+      preserve_original_code: true
+    default_action: sensitivity_analysis
+    modifies: analytic_glucose_only
+    clinical_risk:
+      - biased mean glucose and CV
+      - altered extreme-range metrics
+    report:
+      - low_censored_records
+      - high_censored_records
+      - mapping_used
+
+  - id: VALUE-004
+    label: Out-of-bound glucose value
+    category: glucose_value
+    scope: record
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - glucose
+    detection: Glucose is below 39 or above 401 mg/dL after unit standardization.
+    parameters:
+      lower_exclusive_mg_dl: 39
+      upper_exclusive_mg_dl: 401
+    default_action: exclude_record
+    modifies: inclusion_status
+    clinical_risk:
+      - distorted mean, SD, CV, and GMI
+      - false severe glycemic exposure
+    report:
+      - low_out_of_bound_records
+      - high_out_of_bound_records
+
+  - id: VALUE-005
+    label: Isolated boundary value without a supporting neighbor near the cap
+    category: glucose_value
+    scope: record
+    severity: medium
+    certainty: probable
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Glucose equals 39 or 401 mg/dL and no other reading from the same patient within the neighbor time window on either side is a valid value within 39 to 401 mg/dL that lies within the cap distance of the corresponding device cap (40 mg/dL for a 39, 400 mg/dL for a 401); missing readings, out-of-range readings, and readings far from the cap do not provide support.
+    parameters:
+      boundary_values_mg_dl:
+        - 39
+        - 401
+      cap_reference_mg_dl:
+        low: 40
+        high: 400
+      neighbor_definition: time_window
+      neighbor_window_minutes_each_side: 15
+      cap_distance_mg_dl: 60
+      cap_distance_status: starting_value_to_calibrate_from_local_mean_distribution
+      valid_neighbor_min_mg_dl: 39
+      valid_neighbor_max_mg_dl: 401
+      ordering: patient_then_timestamp
+      timestamp_tie_policy: stop
+      # Superseded row-based signature. Still consumed by analysis/R/cgm_patient_sensitivity.R
+      # until the time-window signature is implemented there; kept so the configuration
+      # contract validates. Not the governing definition as of 0.2.10.
+      neighbor_count_each_side: 3
+      superseded_signature: three_adjacent_rows_each_side_no_valid_reading
+    default_action: sensitivity_analysis
+    modifies: none
+    clinical_risk:
+      - uncertain extreme exposure
+      - disproportionate effect on TBR or TAR
+      - exclusion of a true censored extreme can create informative missingness
+    report:
+      - isolated_boundary_records
+
+  - id: TIME-004
+    label: Near-boundary timestamp assigned to the preceding five-minute bin
+    category: timestamp
+    scope: within_bin_group
+    severity: medium
+    certainty: probable
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - display_time
+    detection: A multi-record bin has a maximum-minus-minimum timestamp span from 297 seconds inclusive to 300 seconds exclusive.
+    parameters:
+      bin_minutes: 5
+      minimum_span_seconds: 297
+      maximum_span_seconds_exclusive: 300
+      correction: shift_latest_record_to_next_boundary
+    default_action: correct
+    modifies: timestamp
+    clinical_risk:
+      - false within-bin conflict
+      - unnecessary record loss
+    report:
+      - corrected_records
+      - original_shift_seconds
+
+  - id: BIN-001
+    label: Multiple unresolved observations in one five-minute bin
+    category: transformation_analysis
+    scope: within_bin_group
+    severity: high
+    certainty: probable
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - standardized_bin_start
+      - glucose
+    detection: More than one observation remains for a patient and five-minute bin after near-boundary correction.
+    parameters:
+      bin_minutes: 5
+    default_action: exclude_conflict_group
+    modifies: inclusion_status
+    clinical_risk:
+      - arbitrary record selection
+      - biased record-weighted metrics
+    report:
+      - affected_bins
+      - removed_records
+      - within_bin_glucose_range
+
+  - id: SIGNAL-001
+    label: Implausible glucose rate of change
+    category: signal_plausibility
+    scope: record_pair
+    severity: medium
+    certainty: possible
+    implementation_status: proposed
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Absolute glucose change per minute exceeds a prespecified device- and context-sensitive threshold.
+    parameters:
+      candidate_threshold_mg_dl_per_min: 5
+      require_contextual_confirmation: true
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - removal of true rapid physiology
+      - false glycemic episodes
+    report:
+      - candidate_records
+      - observed_rate
+
+  - id: SIGNAL-002
+    label: Flat-line or frozen-sensor sequence
+    category: signal_plausibility
+    scope: participant_session
+    severity: medium
+    certainty: possible
+    implementation_status: proposed
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: An unusually long sequence has exactly the same glucose value at the expected acquisition interval.
+    parameters:
+      candidate_minimum_duration_minutes: 60
+      require_device_specific_validation: true
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - underestimated variability
+      - false time-in-range stability
+    report:
+      - candidate_sequences
+      - duration_minutes
+
+  - id: SIGNAL-003
+    label: Compression low, warm-up artifact, or calibration-related anomaly
+    category: signal_plausibility
+    scope: local_window
+    severity: medium
+    certainty: possible
+    implementation_status: proposed
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Abrupt low or unstable values occur in a device- or context-specific pattern that may reflect pressure, warm-up, or calibration.
+    parameters:
+      do_not_auto_delete: true
+      auxiliary_context_preferred:
+        - sensor_start
+        - sleep_or_posture
+        - device_status
+        - capillary_glucose
+    default_action: manual_review
+    modifies: none
+    clinical_risk:
+      - false hypoglycemia
+      - removal of true low glucose
+    report:
+      - candidate_windows
+      - contextual_fields_available
+
+  - id: COMPLETE-001
+    label: Unexpected sampling interval or gap
+    category: completeness
+    scope: participant_session
+    severity: medium
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+    detection: Consecutive observations differ materially from the expected five-minute interval or exceed the configured gap threshold.
+    parameters:
+      expected_interval_minutes: 5
+      gap_threshold_minutes: 15
+    default_action: retain
+    modifies: none
+    clinical_risk:
+      - biased record-weighted metrics
+      - undercounted episodes
+      - invalid interpolation
+    report:
+      - gap_count
+      - gap_duration_minutes
+      - missing_expected_records
+
+  - id: COMPLETE-002
+    label: Insufficient participant coverage
+    category: completeness
+    scope: participant_window
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+    detection: Observed records or active time fall below the prespecified proportion of the analysis window.
+    parameters:
+      primary_minimum_coverage_pct: 70
+      report_without_excluding: true
+    default_action: sensitivity_analysis
+    modifies: analytic_cohort_only
+    clinical_risk:
+      - unstable TBR and CV
+      - selection bias
+    report:
+      - coverage_pct
+      - active_days
+      - participants_below_threshold
+
+  - id: COMPLETE-003
+    label: Selective missingness by glucose range or time of day
+    category: completeness
+    scope: participant_or_dataset
+    severity: high
+    certainty: possible
+    implementation_status: implemented
+    automation: conditional
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Among eligible observed-to-next-observed transitions, the risk of one or more missing canonical five-minute slots before the next reading varies by preceding glucose range, preserved censor state, UTC hour, preceding rate of change, source timezone label, or source sensor asset when available.
+    parameters:
+      interval_minutes: 5
+      gap_onset_minimum_missing_slots: 1
+      ordering: patient_then_canonical_utc_bin
+      terminal_interval_policy: exclude_right_censored
+      bin_collision_policy: stop
+      hour_clock: UTC
+      minimum_stratum_transitions: 30
+      compare_by:
+        - preceding_glucose_range
+        - preceding_censor_state
+        - preceding_value_semantics
+        - hour_utc
+        - preceding_rate_of_change
+        - device
+        - source_timezone_label
+      source_state_policy:
+        preserve_censor_state: true
+        distinguish_low_censor_from_uncensored_numeric_lt54: true
+        distinguish_high_censor_from_uncensored_numeric_values: true
+      source_timezone_policy:
+        descriptive_label_only: true
+        local_circadian_interpretation: false
+      rate_of_change:
+        require_immediately_preceding_bin: true
+        stable_threshold_mg_dl_per_min: 1
+        rapid_threshold_mg_dl_per_min: 2
+      diagnostic_signal:
+        minimum_absolute_risk_difference_pp: 1
+        risk_ratio_lower: 0.67
+        risk_ratio_upper: 1.5
+    default_action: sensitivity_analysis
+    modifies: none
+    clinical_risk:
+      - informative missingness
+      - biased glycemic-range estimates
+    report:
+      - stratified_gap_rates
+      - descriptive_risk_differences_and_ratios
+      - patient_stratum_risks
+      - diagnostic_signals
+
+  - id: ANALYSIS-001
+    label: Inconsistent bin boundaries or resampling rules
+    category: transformation_analysis
+    scope: pipeline
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - timestamp
+    detection: Different stages use inconsistent bin origin, closure, timezone, or timestamp-rounding rules.
+    parameters:
+      bin_minutes: 5
+      interval_closure: left_closed_right_open
+      bin_timezone: UTC
+      bin_origin_utc: '1970-01-01T00:00:00Z'
+      rounding: floor
+    default_action: standardize
+    modifies: derived_timestamp
+    clinical_risk:
+      - duplicate or missing bins
+      - nonreproducible daily metrics
+    report:
+      - bin_definition
+      - records_reassigned
+
+  - id: ANALYSIS-002
+    label: Interpolation across inappropriate gaps
+    category: transformation_analysis
+    scope: pipeline
+    severity: high
+    certainty: probable
+    implementation_status: proposed
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Values are interpolated across a gap longer than the prespecified maximum or across a sensor/session boundary.
+    parameters:
+      maximum_interpolation_gap_minutes: 15
+      prohibit_across_sensor_change: true
+    default_action: retain_missing
+    modifies: derived_glucose
+    clinical_risk:
+      - invented glycemic exposure
+      - smoothed variability and episodes
+    report:
+      - interpolated_records
+      - maximum_gap_interpolated
+
+  - id: ANALYSIS-003
+    label: Record-weighted metric used when sampling is irregular
+    category: transformation_analysis
+    scope: participant_window
+    severity: high
+    certainty: probable
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+      - glucose
+    detection: Percent-of-readings metrics are interpreted as percent-of-time despite irregular sampling or duplicated observations.
+    parameters:
+      require_equal_spacing_or_time_weighting: true
+      primary_estimand: reading_proportion
+      expected_interval_minutes: 5
+      timing_sensitivity_methods:
+        - bounded_interval_weighted
+        - bounded_regular_grid
+      maximum_gap_minutes:
+        - 7.5
+        - 15
+      prohibit_unbounded_long_gap_support: true
+    default_action: sensitivity_analysis
+    modifies: derived_metrics
+    clinical_risk:
+      - biased TIR, TBR, and TAR
+    report:
+      - interval_distribution
+      - record_weighted_metrics
+      - time_weighted_metrics
+      - regular_grid_metrics
+      - patient_level_metric_differences
+      - unique_clinical_target_crossings
+
+  - id: ANALYSIS-004
+    label: Raw and cleaned metrics use different observation windows
+    category: transformation_analysis
+    scope: participant_window
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - patient_id
+      - timestamp
+    detection: Raw and cleaned endpoints are not anchored to the same patient-specific raw start and end times.
+    parameters:
+      anchor_source: raw
+      default_window_days: 180
+    default_action: standardize
+    modifies: analytic_window
+    clinical_risk:
+      - change attributed to cleaning is actually caused by window mismatch
+    report:
+      - common_window_start
+      - common_window_end
+      - records_in_each_version
+
+  - id: ANALYSIS-005
+    label: Clinical metric, threshold, or preprocessing definition drift
+    category: transformation_analysis
+    scope: analysis
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields:
+      - glucose
+    detection: TIR, TITR, TBR, TAR, CV, GMI, episode, boundary, or nondefault signal-transformation definitions differ across code, tables, runs, cohorts, or reports.
+    parameters:
+      tir_mg_dl:
+        lower_inclusive: 70
+        upper_inclusive: 180
+      titr_mg_dl:
+        lower_inclusive: 70
+        upper_inclusive: 140
+      cv_target_pct: 36
+      nondefault_signal_transformations_requiring_declaration_and_sensitivity:
+        - detrending
+        - smoothing
+        - filtering
+        - clipping
+        - winsorization
+    default_action: standardize
+    modifies: derived_metrics
+    clinical_risk:
+      - irreproducible results
+      - incorrect threshold crossings
+      - transformed glucose trajectory changes clinical metrics
+    report:
+      - metric_dictionary_version
+      - threshold_dictionary
+      - declared_signal_transformations
+
+  - id: PROV-001
+    label: Raw observations overwritten or silently deleted
+    category: provenance_reproducibility
+    scope: pipeline
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields: []
+    detection: Output replaces the raw dataset or lacks original values and timestamps for modified/excluded records.
+    parameters:
+      immutable_raw_required: true
+      record_level_audit_required: true
+    default_action: stop_pipeline
+    modifies: none
+    clinical_risk:
+      - unauditable cleaning
+      - irreproducible findings
+    report:
+      - raw_dataset_identifier
+      - audit_dataset_identifier
+
+  - id: PROV-002
+    label: Missing rule version, parameters, or input-output lineage
+    category: provenance_reproducibility
+    scope: processing_run
+    severity: high
+    certainty: definite
+    implementation_status: implemented
+    automation: full
+    required_fields: []
+    detection: A derived dataset cannot be linked to its source files, configuration, checklist version, software version, and run identifier.
+    parameters:
+      run_manifest_required: true
+      dataset_changelog_required: true
+    default_action: stop_pipeline
+    modifies: none
+    clinical_risk:
+      - irreproducible results
+      - untraceable historical changes
+    report:
+      - run_manifest
+      - input_paths
+      - output_paths
+      - checklist_version
+
+  - id: PROV-003
+    label: Non-idempotent processing
+    category: provenance_reproducibility
+    scope: processing_run
+    severity: high
+    certainty: definite
+    implementation_status: proposed
+    automation: full
+    required_fields: []
+    detection: Re-running the same code and configuration on identical inputs changes record counts, flags, or clinical metrics.
+    parameters:
+      numeric_tolerance: 0.000001
+    default_action: stop_pipeline
+    modifies: none
+    clinical_risk:
+      - unstable evidence
+      - unreliable downstream models
+    report:
+      - repeated_run_differences
+
+  - id: PRIVACY-001
+    label: Direct or linkable identifier retained in an analytical release
+    category: privacy_release
+    scope: file_or_dataset
+    severity: critical
+    certainty: definite
+    implementation_status: implemented
+    automation: conditional
+    required_fields: []
+    detection: A frozen release manifest has missing or mismatched files, contains a blocked record-capable file type, lacks required false declarations or approved reviews, or contains an unallowlisted bounded text-pattern finding.
+    parameters:
+      policy_id: cgm-privacy-release-preflight-policy
+      policy_version: 0.1.0
+      require_release_manifest: true
+      require_checksum_match: true
+      require_false_risk_declarations: true
+      require_approved_reviews: true
+      apply_data_use_agreement: true
+      inspect_metadata_and_filenames: true
+      allowlist_requires_pattern_path_and_rationale: true
+      legal_deidentification_determination: false
+    default_action: stop_pipeline
+    modifies: release_status
+    clinical_risk:
+      - participant reidentification
+      - policy or regulatory violation
+    report:
+      - enumerated_files
+      - manifest_checksum_mismatches
+      - blocked_file_types
+      - content_pattern_findings
+      - allowlisted_content_matches
+      - review_statuses
+      - preflight_status
+
+reporting_contract:
+  record_level:
+    - patient_id
+    - timestamp
+    - glucose_original
+    - glucose_standardized
+    - rule_id
+    - error_category
+    - certainty
+    - action
+  participant_level:
+    - total_records
+    - removed_records
+    - modified_records
+    - removal_proportion
+    - active_days
+    - coverage_pct
+    - counts_by_rule
+    - counts_by_category
+  cohort_level:
+    - affected_participants
+    - affected_participant_pct
+    - affected_records
+    - affected_record_pct
+    - distribution_of_removal_burden
+    - clinical_metric_change_distribution
+    - clinical_threshold_crossings
+  benchmark:
+    - true_positive
+    - false_positive
+    - false_negative
+    - precision
+    - recall
+    - f1
+    - timestamp_recovery_error_seconds
+    - metric_restoration_error
+
+change_log:
+  - version: 0.2.10
+    date: 2026-09-30
+    change: First release of the dictionary in its own repository. Implementation status now describes this repository only (implemented or proposed). VALUE-005 defines neighbors as readings within 15 minutes on either side, and a 39 or 401 is supported when at least one neighbor is within 60 mg/dL of the device cap (40 for a 39, 400 for a 401). ID-002 accepts any stable device, sensor, transmitter, observation, or upload lineage identifier. ANALYSIS-005 requires nondefault detrending, smoothing, filtering, clipping, or winsorization to be declared and sensitivity-tested. PRIVACY-001 is a fail-closed release preflight over a checksum manifest, explicit risk declarations, blocked file types, and bounded text-pattern scans. DUP-004 is an exact, regular-cadence, nonoverlapping two-window signature.
+    rationale: A row-count neighbor window cannot fire once missing-glucose rows are removed, and it does not test closeness to the cap. Lineage fields differ across repositories (Williamson et al.). Detrending changes CGM-derived metrics (AGATA). An automated privacy scan cannot replace institutional review. With 12 five-minute readings, an overlapping five-minute shift collapses to a periodic or flatline pattern.
+    compatibility: minor_schema_revision
