@@ -65,8 +65,8 @@ sources:
   evidence_class: authoritative
   title: Dexcom API v3 estimated glucose value coding
   publisher: Dexcom
-  url: https://developer.dexcom.com/docs/dexcomv3/operation/getEstimatedGlucoseValuesV3/
-  last_verified: '2026-07-31'
+  url: https://developer.dexcom.com/docs/swaggerv3/other/getestimatedglucosevaluesv3
+  last_verified: '2026-10-03'
 - id: DEVICE-FDA-G6
   evidence_class: authoritative
   title: Dexcom G6 FDA review documentation
@@ -162,9 +162,12 @@ sources:
   last_verified: '2026-07-31'
 - id: SIGNAL-PRESSURE-2017
   evidence_class: peer_reviewed
-  title: Practical examples of pressure and sensor artifacts
-  url: https://pubmed.ncbi.nlm.nih.gov/28585878/
-  last_verified: '2026-07-31'
+  title: A novel method to detect pressure-induced sensor attenuations (PISA) in an
+    artificial pancreas
+  publisher: Journal of Diabetes Science and Technology
+  year: 2014
+  url: https://pubmed.ncbi.nlm.nih.gov/25316716/
+  last_verified: '2026-10-03'
 - id: SIGNAL-ROC-2007
   evidence_class: peer_reviewed
   title: Numerical simulation of the effect of rate of change of glucose on measurement
@@ -194,10 +197,10 @@ sources:
   evidence_class: peer_reviewed
   title: Dynamic Interference Testing Results with the Dexcom G6 Continuous Glucose
     Monitoring Device
-  publisher: Diabetes Technology and Therapeutics
+  publisher: Diabetes Technology and Obesity Medicine
   year: 2025
   url: https://doi.org/10.1089/dtom.2024.0009
-  last_verified: '2026-08-02'
+  last_verified: '2026-10-03'
 - id: DQ-SENSOR-SYSTEMATIC-2020
   evidence_class: peer_reviewed
   title: Sensor data quality - a systematic review
@@ -213,14 +216,20 @@ sources:
   last_verified: '2026-07-31'
 - id: DQ-WEARABLE-2022
   evidence_class: peer_reviewed
-  title: Wearable data-quality dimensions and challenges
+  title: 'Identifying Data Quality Dimensions for Person-Generated Wearable Device Data:
+    Multi-Method Study'
+  publisher: JMIR mHealth and uHealth
+  year: 2021
   url: https://pmc.ncbi.nlm.nih.gov/articles/PMC8738984/
-  last_verified: '2026-07-31'
+  last_verified: '2026-10-03'
 - id: DQ-OHDSI-2021
   evidence_class: peer_reviewed
-  title: OHDSI Data Quality Dashboard
+  title: Increasing trust in real-world evidence through evaluation of observational
+    data quality
+  publisher: Journal of the American Medical Informatics Association
+  year: 2021
   url: https://pmc.ncbi.nlm.nih.gov/articles/PMC8449628/
-  last_verified: '2026-07-31'
+  last_verified: '2026-10-03'
 - id: CGM-WILLIAMSON-2025
   evidence_class: peer_reviewed
   title: A Processing Algorithm to Address Real-World Data Quality Issues With Continuous
@@ -442,8 +451,8 @@ sources:
     glucose monitor
   publisher: International Organization for Standardization
   year: 2024
-  url: https://www.iso.org/cms/%20render/live/en/sites/isoorg/contents/data/standard/08/81/88164.html
-  last_verified: '2026-08-01'
+  url: https://www.iso.org/standard/88164.html
+  last_verified: '2026-10-03'
 - id: INTEROP-BLUETOOTH-CGMS-1.0.2
   evidence_class: authoritative
   title: Bluetooth Continuous Glucose Monitoring Service specification 1.0.2
