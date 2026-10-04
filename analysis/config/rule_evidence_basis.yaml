@@ -54,7 +54,7 @@ entries:
 
   - rule_id: ID-002
     evidence_basis: direct_external
-    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2022, DQ-KAHN-2016]
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2021, DQ-KAHN-2016]
     parameter_status: context_dependent
     rationale: Parallel or overlapping CGM streams can duplicate exposure time or combine incompatible trajectories, and available lineage may be carried by device, transmitter, sensor, observation, or upload identifiers.
     claim_boundary: Any one lineage identifier may be missing, reused, or insufficient by itself; the proposed 15-minute overlap allowance has not been clinically or device-specifically validated here, and no automatic stream-selection rule is authorized.
@@ -75,7 +75,7 @@ entries:
 
   - rule_id: TIME-003
     evidence_basis: framework_plus_project
-    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-WEARABLE-2022]
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-WEARABLE-2021]
     parameter_status: structural
     rationale: Reverse timestamps in immutable acquisition order can invalidate temporal sequencing and interval calculations.
     claim_boundary: A reverse timestamp does not by itself reveal which clock or transformation is incorrect.
@@ -103,7 +103,7 @@ entries:
 
   - rule_id: DUP-004
     evidence_basis: framework_plus_project
-    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2022]
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2021]
     parameter_status: project_prespecified
     rationale: An exact glucose sequence in two distinct regular-cadence windows can screen for duplicated ingestion or a clock transformation, while overlap and flatline recurrence require separate handling.
     claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
