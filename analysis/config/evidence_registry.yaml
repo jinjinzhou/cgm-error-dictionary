@@ -160,7 +160,7 @@ sources:
   title: Timing of changes in interstitial and venous blood glucose
   url: https://pubmed.ncbi.nlm.nih.gov/14578298/
   last_verified: '2026-07-31'
-- id: SIGNAL-PRESSURE-2017
+- id: SIGNAL-PRESSURE-2014
   evidence_class: peer_reviewed
   title: A novel method to detect pressure-induced sensor attenuations (PISA) in an
     artificial pancreas

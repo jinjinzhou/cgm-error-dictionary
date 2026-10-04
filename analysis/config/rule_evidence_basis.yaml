@@ -138,7 +138,7 @@ entries:
 
   - rule_id: VALUE-005
     evidence_basis: project_specific
-    external_source_ids: [DEVICE-DEXCOM-EGV-V3, SIGNAL-INTERSTITIAL-LAG-2003, SIGNAL-PRESSURE-2017]
+    external_source_ids: [DEVICE-DEXCOM-EGV-V3, SIGNAL-INTERSTITIAL-LAG-2003, SIGNAL-PRESSURE-2014]
     parameter_status: project_prespecified
     rationale: Readings close in time and close in value to the device cap can support a bounded plausibility screen for isolated censored boundary codes; genuine readings near the cap usually have neighbors close to it.
     claim_boundary: The 15-minute window and 60 mg/dL cap distance are project-prespecified starting values, not physiological truth. Exclusion remains sensitivity-only.
@@ -166,14 +166,14 @@ entries:
 
   - rule_id: SIGNAL-002
     evidence_basis: framework_external
-    external_source_ids: [SIGNAL-PRESSURE-2017, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013]
+    external_source_ids: [SIGNAL-PRESSURE-2014, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013]
     parameter_status: context_dependent
     rationale: Frozen or unusually flat sequences may reflect sensor behavior but require device and contextual interpretation.
     claim_boundary: No validated flat-line duration or variability threshold is implemented, and stable true glucose can also appear flat.
 
   - rule_id: SIGNAL-003
     evidence_basis: framework_external
-    external_source_ids: [SIGNAL-PRESSURE-2017, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
+    external_source_ids: [SIGNAL-PRESSURE-2014, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
     parameter_status: context_dependent
     rationale: Compression, warm-up, and calibration states are documented sources of sensor-specific anomalies.
     claim_boundary: Trajectory pattern alone cannot distinguish these mechanisms or establish the correct glucose value.
