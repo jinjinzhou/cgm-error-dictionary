@@ -86,9 +86,7 @@ canonicalize_observations <- function(input_files, dataset_profile, device_profi
   )
   available_optional_columns <- intersect(source_column_names, names(dataset$schema))
   columns_to_collect <- unique(c(required_source_columns, available_optional_columns))
-  data <- dataset |>
-    dplyr::select(dplyr::all_of(columns_to_collect)) |>
-    dplyr::collect()
+  data <- collect_parquet_in_file_order(input_files, columns_to_collect)
   data.table::setDT(data)
   data[, source_record_index := .I]
   for (canonical_name in names(dataset_profile$columns)) {

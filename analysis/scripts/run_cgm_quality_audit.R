@@ -297,9 +297,7 @@ if (row_count > max_rows_in_memory) {
 }
 
 message("Collecting ", format(row_count, big.mark = ","), " rows for audit...")
-data <- dataset |>
-  dplyr::select(dplyr::all_of(columns_to_collect)) |>
-  dplyr::collect()
+data <- collect_parquet_in_file_order(input_files, columns_to_collect)
 setDT(data)
 data[, source_record_index := .I]
 
