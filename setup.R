@@ -11,7 +11,7 @@
 #   Rscript setup.R --check-only verify only; exit 1 if anything is missing
 
 required_packages <- c(
-  "arrow", "data.table", "dplyr", "tidyr", "rlang",
+  "arrow", "data.table", "digest", "dplyr", "tidyr", "rlang",
   "yaml", "jsonlite", "tzdb"
 )
 
