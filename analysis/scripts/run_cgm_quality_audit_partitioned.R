@@ -1078,7 +1078,9 @@ for (bucket_position in seq_along(active_bucket_ids)) {
     write_issues(
       "DUP-001",
       exact_duplicate_groups,
-      "Exact duplicate canonical patient-time-glucose group.",
+      # Must match the reason pinned in cleaning_decision_policy.yaml (and
+      # used by the in-memory runner): the detection variant is identical.
+      "Exact duplicate patient-time-glucose group.",
       scope = "record",
       original_value = exact_duplicate_groups$original_value,
       affected_record_count = exact_duplicate_groups$group_records - 1

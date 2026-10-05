@@ -185,7 +185,13 @@ evaluate_cleaning_decision <- function(audit, policy, checklist) {
     ))
   }
   checklist_version <- as.character(audit$manifest$versions$checklist %||% "unknown")
-  runner_version <- as.character(audit$manifest$versions$audit_runner %||% "unknown")
+  # The in-memory runner records `audit_runner`; the partitioned runner
+  # records `partitioned_audit_runner`. Both implement audit runner 0.2.0.
+  runner_version <- as.character(
+    audit$manifest$versions$audit_runner %||%
+      audit$manifest$versions$partitioned_audit_runner %||%
+      "unknown"
+  )
   if (!checklist_version %in% unlist(policy$policy$compatible_checklist_versions)) {
     blockers <- c(blockers, paste0(
       "Checklist version ", checklist_version,

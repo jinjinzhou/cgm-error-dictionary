@@ -267,7 +267,10 @@ manifest <- list(
     path = input_path,
     parquet_files = length(input_files),
     rows = rows_in,
-    md5_verified_against_audit = TRUE
+    fingerprint_verified_against_audit = attr(input_manifest, "fingerprint_method"),
+    md5_verified_against_audit = identical(
+      attr(input_manifest, "fingerprint_method"), "md5"
+    )
   ),
   device = device_profile_manifest(device_profile),
   reconciliation = list(

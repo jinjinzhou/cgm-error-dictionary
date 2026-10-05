@@ -55,21 +55,42 @@ verify_decision_against_run <- function(decision, run_directory) {
 }
 
 verify_input_fingerprints <- function(input_files, run_directory) {
-  manifest <- data.table::fread(file.path(run_directory, "input_file_manifest.csv"))
-  current <- data.table::data.table(
-    source_file = normalizePath(input_files),
-    md5 = unname(tools::md5sum(input_files))
+  manifest_path <- file.path(run_directory, "input_file_manifest.csv")
+  # Read identifiers and timestamps as text so they compare exactly.
+  text_columns <- intersect(
+    c("source_file", "md5", "modified_utc"),
+    names(data.table::fread(manifest_path, nrows = 0L))
+  )
+  manifest <- data.table::fread(
+    manifest_path,
+    colClasses = list(character = text_columns)
   )
   recorded <- manifest[, .(source_file = normalizePath(source_file), md5)]
-  if (!identical(nrow(current), nrow(recorded)) ||
-      !all(current$source_file == recorded$source_file) ||
-      !all(current$md5 == recorded$md5)) {
+  current_files <- normalizePath(input_files)
+  same_files <- identical(length(current_files), nrow(recorded)) &&
+    all(current_files == recorded$source_file)
+  # The partitioned engine can record file metadata (size and modification
+  # time) instead of MD5 (execution.input_fingerprint: metadata). Compare
+  # whatever the audit recorded; MD5 when present, metadata otherwise.
+  method <- if (all(!is.na(recorded$md5) & nzchar(recorded$md5))) "md5" else "metadata"
+  matches <- same_files && if (identical(method, "md5")) {
+    all(unname(tools::md5sum(input_files)) == recorded$md5)
+  } else {
+    all(c("size_bytes", "modified_utc") %in% names(manifest)) && {
+      info <- file.info(input_files)
+      all(as.numeric(info$size) == as.numeric(manifest$size_bytes)) &&
+        all(format(info$mtime, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC") ==
+              as.character(manifest$modified_utc))
+    }
+  }
+  if (!isTRUE(matches)) {
     stop(
-      "Input Parquet files do not match the audited fingerprints. ",
+      "Input Parquet files do not match the audited fingerprints (", method, "). ",
       "The audit and its decision no longer describe these inputs; re-run the audit.",
       call. = FALSE
     )
   }
+  attr(manifest, "fingerprint_method") <- method
   manifest
 }
 

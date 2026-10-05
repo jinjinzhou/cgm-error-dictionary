@@ -379,4 +379,10 @@ priority_rule_handlers_test_status <- system2(
 )
 stopifnot(identical(priority_rule_handlers_test_status, 0L))
 
+partitioned_pipeline_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "partitioned_pipeline_test.R")
+)
+stopifnot(identical(partitioned_pipeline_test_status, 0L))
+
 cat("CGM workflow smoke test passed:", temporary_root, "\n")
