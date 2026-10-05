@@ -206,9 +206,10 @@ cgm |> filter(is.na(ts))""",
     "TIME-004": dict(
         plain="A reading is stamped one to three seconds before a 5-minute boundary, so it lands in the wrong bin and looks like a duplicate of the reading before it.",
         detector="""cgm |> mutate(bin = bin5(display_time)) |> group_by(pid, bin) |>
-  mutate(span = as.numeric(max(display_time) - min(display_time), units = "secs")) |>
+  mutate(span   = as.numeric(max(display_time) - min(display_time), units = "secs"),
+         latest = display_time == max(display_time)) |>   # latest reading within its own bin
   ungroup() |>
-  filter(span >= 297, span < 300, display_time == max(display_time)) |>
+  filter(span >= 297, span < 300, latest) |>
   mutate(display_time_corrected = display_time + (300 - span))""",
         fixture=dict(columns=["display_time", "bin", "span (s)", "flag"],
                      rows=[["08:00:02", "08:00", "", ""], ["08:04:59", "08:00", "297", "TIME-004 → 08:05:02"], ["08:10:01", "08:10", "", ""]]),
@@ -326,7 +327,8 @@ isolated <- caps |> anti_join(support, by = c("pid", "ts"))  # flagged for sensi
     ),
     "BIN-001": dict(
         plain="After the boundary shift, a 5-minute slot still holds more than one reading for the same person.",
-        detector="""cgm |> mutate(bin = bin5(display_time_corrected)) |>
+        detector="""# on rows left after DUP-001 copies, VALUE-001, DUP-002/003 and VALUE-004 are set aside
+cgm |> mutate(bin = bin5(display_time_corrected)) |>
   group_by(pid, bin) |> filter(n() > 1)            # whole bin is the conflict group""",
         fixture=dict(columns=["display_time", "bin", "glucose", "flag"],
                      rows=[["08:00:02", "08:00", "150", "BIN-001 group"], ["08:02:40", "08:00", "171", "BIN-001 group"], ["08:05:01", "08:05", "152", ""]]),
