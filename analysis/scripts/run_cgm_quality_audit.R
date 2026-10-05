@@ -13,6 +13,7 @@ script_path <- sub("^--file=", "", script_argument[[1]])
 analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 source(file.path(analysis_root, "R", "cgm_workflow.R"))
 source(file.path(analysis_root, "R", "cgm_device_profiles.R"))
+source(file.path(analysis_root, "R", "cgm_sequence_rules.R"))
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (!length(arguments)) {
@@ -320,6 +321,14 @@ raw_timestamp <- data$timestamp
 # daylight-saving instant) must not degrade every other timestamp.
 parsed_timestamp <- parse_cgm_timestamps(raw_timestamp, parse_timezone)
 invalid_timestamp <- is.na(parsed_timestamp)
+# Optional second clock (columns.system_time): the device system clock, read
+# as UTC unless the value carries its own zone designator. Used only by the
+# two-clock checks DUP-002 and DUP-003.
+system_time <- if ("system_time" %in% names(data)) {
+  parse_cgm_timestamps(data$system_time, "UTC")
+} else {
+  as.POSIXct(rep(NA_real_, nrow(data)), origin = "1970-01-01", tz = "UTC")
+}
 
 raw_glucose <- data$glucose
 raw_glucose_token <- as.character(raw_glucose)
@@ -367,6 +376,7 @@ audit <- data.table(
   patient_id = patient_id,
   raw_patient_id = raw_patient,
   timestamp = parsed_timestamp,
+  system_time = system_time,
   raw_timestamp = as.character(raw_timestamp),
   raw_glucose = if ("glucose_original" %in% names(data)) {
     as.character(data$glucose_original)
@@ -765,6 +775,57 @@ if (!device_rule_enabled(device_profile, "VALUE-004")) {
     "skipped",
     "Analytical glucose bounds cannot be interpreted until the source unit is known.",
     coverage = "not_executed"
+  )
+}
+
+# Sequence-dependent rules (TIME-003, DUP-002, DUP-003, TIME-004, BIN-001,
+# VALUE-005). Detection only; every finding routes to human review.
+sequence_bounds_apply <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+sequence_parameters <- cgm_sequence_rule_parameters(
+  rule_by_id,
+  analytical_min = if (sequence_bounds_apply) device_glucose$analytical_min_mg_dl else NA_real_,
+  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_
+)
+sequence_result <- detect_cgm_sequence_rules(
+  audit[!invalid_patient, .(
+    patient_id,
+    timestamp,
+    system_time,
+    glucose = fifelse(invalid_glucose, NA_real_, glucose_mg_dl),
+    source_order = source_record_index,
+    source_record_index
+  )],
+  sequence_parameters,
+  id_columns = "source_record_index"
+)
+for (sequence_rule_id in intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)) {
+  rule_findings <- sequence_result$findings[[sequence_rule_id]]
+  rule_executed <- sequence_result$executed[[sequence_rule_id]]
+  if (rule_executed) {
+    add_issues(
+      sequence_rule_id,
+      rule_findings,
+      CGM_SEQUENCE_RULE_REASONS[[sequence_rule_id]],
+      scope = cgm_sequence_rule_scope(sequence_rule_id),
+      original_value = rule_findings$original_value,
+      corrected_value = rule_findings$corrected_value,
+      affected_record_count = rule_findings$group_records
+    )
+  }
+  set_result(
+    sequence_rule_id,
+    if (!rule_executed) "skipped" else result_for_findings(
+      sequence_rule_id, nrow(rule_findings) > 0
+    ),
+    cgm_sequence_rule_status_text(
+      sequence_rule_id, nrow(rule_findings) > 0, rule_executed,
+      sequence_result$value005_participants_not_assessed
+    ),
+    coverage = cgm_sequence_rule_coverage(
+      sequence_rule_id, rule_executed,
+      sequence_result$value005_participants_not_assessed
+    )
   )
 }
 

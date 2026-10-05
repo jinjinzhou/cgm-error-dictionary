@@ -10,6 +10,9 @@ columns:
   patient_id: participant_id
   timestamp: reading_time
   glucose: glucose_mg_dl
+  # Optional: the device system clock (for example Dexcom systemTime), read as
+  # UTC. Needed only for the two-clock checks DUP-002 and DUP-003.
+  # system_time: system_time
 
 time:
   # Use an IANA timezone such as America/Los_Angeles only when documented.

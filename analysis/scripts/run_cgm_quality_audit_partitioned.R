@@ -21,6 +21,7 @@ script_path <- sub("^--file=", "", script_argument[[1]])
 analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 source(file.path(analysis_root, "R", "cgm_workflow.R"))
 source(file.path(analysis_root, "R", "cgm_device_profiles.R"))
+source(file.path(analysis_root, "R", "cgm_sequence_rules.R"))
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (!length(arguments)) {
@@ -760,6 +761,13 @@ for (file_ordinal in seq_along(input_files)) {
         }
       }
 
+      # Optional second clock, read as UTC unless it carries a zone designator.
+      system_time <- if ("system_time" %in% names(data)) {
+        parse_cgm_timestamps(data$system_time, "UTC")
+      } else {
+        as.POSIXct(rep(NA_real_, batch_rows), origin = "1970-01-01", tz = "UTC")
+      }
+
       raw_glucose_token <- as.character(data$glucose)
       explicit_censor <- if ("glucose_censor" %in% names(data)) {
         tolower(trimws(as.character(data$glucose_censor)))
@@ -796,6 +804,7 @@ for (file_ordinal in seq_along(input_files)) {
         patient_id = patient_id,
         raw_patient_id = raw_patient,
         timestamp = parsed_timestamp,
+        system_time = system_time,
         raw_timestamp = as.character(raw_timestamp),
         raw_glucose = if ("glucose_original" %in% names(data)) {
           as.character(data$glucose_original)
@@ -859,6 +868,7 @@ for (file_ordinal in seq_along(input_files)) {
       staging <- batch_audit[which(!batch_audit$invalid_patient), .(
         patient_id,
         timestamp,
+        system_time,
         glucose_value,
         glucose_censor,
         invalid_timestamp,
@@ -1011,6 +1021,17 @@ valid_patient_count <- 0
 participants_with_valid_time <- 0
 regularity_threshold <- profile_definition$metric_estimand$minimum_pct_intervals_within_device_regularity %||% 99
 time_semantics_incomplete <- !timezone_known || identical(timestamp_semantics, "unknown")
+sequence_bounds_apply <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+sequence_parameters <- cgm_sequence_rule_parameters(
+  rule_by_id,
+  analytical_min = if (sequence_bounds_apply) device_glucose$analytical_min_mg_dl else NA_real_,
+  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_
+)
+sequence_rule_ids_selected <- intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)
+# The two-clock rules count as executed when any bucket has a second clock.
+sequence_any_system_clock <- FALSE
+sequence_value005_not_assessed <- 0
 
 message(
   "Processing ", length(active_bucket_ids),
@@ -1114,6 +1135,42 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       original_value = conflict_groups$original_value,
       affected_record_count = conflict_groups$group_records
     )
+  }
+
+  # Sequence-dependent rules (TIME-003, DUP-002, DUP-003, TIME-004, BIN-001,
+  # VALUE-005). Buckets hold complete participants, so per-bucket evaluation
+  # equals whole-dataset evaluation. Detection only.
+  if (length(sequence_rule_ids_selected)) {
+    sequence_result <- detect_cgm_sequence_rules(
+      staged[, .(
+        patient_id,
+        timestamp,
+        system_time,
+        glucose = fifelse(invalid_glucose, NA_real_, glucose_value),
+        source_order = source_file_ordinal * 1e10 + source_row_number,
+        source_file_ordinal,
+        source_row_number
+      )],
+      sequence_parameters,
+      id_columns = c("source_file_ordinal", "source_row_number")
+    )
+    sequence_any_system_clock <- sequence_any_system_clock ||
+      sequence_result$executed[["DUP-002"]]
+    sequence_value005_not_assessed <- sequence_value005_not_assessed +
+      sequence_result$value005_participants_not_assessed
+    for (sequence_rule_id in sequence_rule_ids_selected) {
+      if (!sequence_result$executed[[sequence_rule_id]]) next
+      rule_findings <- sequence_result$findings[[sequence_rule_id]]
+      write_issues(
+        sequence_rule_id,
+        rule_findings,
+        CGM_SEQUENCE_RULE_REASONS[[sequence_rule_id]],
+        scope = cgm_sequence_rule_scope(sequence_rule_id),
+        original_value = rule_findings$original_value,
+        corrected_value = rule_findings$corrected_value,
+        affected_record_count = rule_findings$group_records
+      )
+    }
   }
 
   censor_groups <- staged[which(
@@ -1301,6 +1358,35 @@ if (is.null(issue_writer)) {
   issue_writer_closed <- TRUE
 } else {
   close_issue_writer()
+}
+
+for (sequence_rule_id in sequence_rule_ids_selected) {
+  rule_executed <- switch(
+    sequence_rule_id,
+    "DUP-002" = ,
+    "DUP-003" = sequence_any_system_clock,
+    TRUE
+  )
+  if (rule_executed) {
+    set_result(
+      sequence_rule_id,
+      result_for_findings(sequence_rule_id),
+      cgm_sequence_rule_status_text(
+        sequence_rule_id, finding_counts[[sequence_rule_id]] > 0, TRUE,
+        sequence_value005_not_assessed
+      ),
+      coverage = cgm_sequence_rule_coverage(
+        sequence_rule_id, TRUE, sequence_value005_not_assessed
+      )
+    )
+  } else {
+    set_result(
+      sequence_rule_id,
+      "skipped",
+      cgm_sequence_rule_status_text(sequence_rule_id, FALSE, FALSE),
+      coverage = "not_executed"
+    )
+  }
 }
 
 set_result(
