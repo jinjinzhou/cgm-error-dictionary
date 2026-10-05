@@ -510,7 +510,7 @@ parquet_requirements:
       recommended: [cohort, calendar_year, calendar_month]
       avoid:
         - Do not partition directly by patient_id for large cohorts.
-        - Do not create very small files; target roughly 128–512 MB partitions.
+        - Do not create very small files; target roughly 128-512 MB partitions.
     patient_outputs:
       recommended: [analysis_version]
     event_outputs:

@@ -277,7 +277,7 @@ metrics:
       - ADA Standards of Care 2026 does not assign a standardized GMI goal.
 
   tir_70_180_pct:
-    label: Readings or bounded time in target range 70–180 mg/dL
+    label: Readings or bounded time in target range 70-180 mg/dL
     output_field: tir_70_180_pct
     contract_metric: true
     classification: consensus_standard_metric
@@ -298,7 +298,7 @@ metrics:
       - Report as a reading proportion unless a timing-aware estimand is explicitly named.
 
   titr_70_140_pct:
-    label: Readings or bounded time in tight range 70–140 mg/dL
+    label: Readings or bounded time in tight range 70-140 mg/dL
     output_field: titr_70_140_pct
     contract_metric: true
     classification: consensus_standard_metric
@@ -335,7 +335,7 @@ metrics:
     population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
     source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
     limitations:
-      - Includes readings below 54 mg/dL; level-specific 54–69 mg/dL must be derived separately if required.
+      - Includes readings below 54 mg/dL; level-specific 54-69 mg/dL must be derived separately if required.
 
   tbr_54_pct:
     label: Readings or bounded time below 54 mg/dL
@@ -354,7 +354,7 @@ metrics:
     population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
     source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
     limitations:
-      - This is the cumulative below-54 metric, not the mutually exclusive 54–69 level.
+      - This is the cumulative below-54 metric, not the mutually exclusive 54-69 level.
 
   tar_180_pct:
     label: Readings or bounded time above 180 mg/dL
@@ -373,7 +373,7 @@ metrics:
     population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
     source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
     limitations:
-      - Includes readings above 250 mg/dL; level-specific 181–250 mg/dL must be derived separately if required.
+      - Includes readings above 250 mg/dL; level-specific 181-250 mg/dL must be derived separately if required.
 
   tar_250_pct:
     label: Readings or bounded time above 250 mg/dL
@@ -392,7 +392,7 @@ metrics:
     population_profile_ids: [nonpregnant_adults_general, older_adults_complex_intermediate]
     source_ids: [CLIN-TIR-2019, CLIN-TRIALS-2023, CLIN-ADA-2026]
     limitations:
-      - This is the cumulative above-250 metric, not the mutually exclusive 181–250 level.
+      - This is the cumulative above-250 metric, not the mutually exclusive 181-250 level.
 
   hypo70_episodes:
     label: Governed observed-sequence CGM events below 70 mg/dL

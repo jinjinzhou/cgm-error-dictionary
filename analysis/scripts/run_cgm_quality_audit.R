@@ -1200,7 +1200,7 @@ if (nrow(top_findings)) {
     vapply(seq_len(nrow(top_findings)), function(i) {
       row <- top_findings[i]
       paste0(
-        "- **", row$rule_id, " — ", row$label, "**: ",
+        "- **", row$rule_id, " - ", row$label, "**: ",
         row$finding_count, " finding(s), representing ",
         format(row$affected_records, big.mark = ","), " affected record(s) (",
         sprintf("%.3f%%", row$affected_record_pct), "); status `",
