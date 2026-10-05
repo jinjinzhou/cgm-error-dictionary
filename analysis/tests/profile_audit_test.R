@@ -99,7 +99,7 @@ stopifnot(rule_row("ID-001")$result_status == "failed")
 stopifnot(rule_row("ID-001")$execution_coverage == "partial")
 stopifnot(rule_row("TIME-001")$result_status == "failed")
 stopifnot(rule_row("TIME-002")$result_status == "not_applicable")
-stopifnot(rule_row("TIME-003")$result_status == "skipped")
+stopifnot(rule_row("TIME-003")$result_status == "passed")
 stopifnot(rule_row("DUP-001")$result_status == "failed")
 stopifnot(rule_row("DUP-001")$finding_count == 1L)
 stopifnot(rule_row("VALUE-001")$result_status == "failed")
@@ -133,7 +133,7 @@ stopifnot(all(c(
 
 unexecuted <- fread(file.path(run_directory, "unexecuted_rules.csv"))
 stopifnot(all(unexecuted$result_status %in% c("skipped", "not_applicable")))
-stopifnot(all(c("TIME-002", "TIME-003", "COMPLETE-002", "ANALYSIS-004") %in%
+stopifnot(all(c("TIME-002", "COMPLETE-002", "ANALYSIS-004") %in%
   unexecuted$rule_id))
 
 scope_limited <- fread(file.path(run_directory, "scope_limited_rules.csv"))

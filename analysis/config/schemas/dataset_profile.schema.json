@@ -60,6 +60,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Source column mapped to the canonical glucose value or source token."
+        },
+        "system_time": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional source column holding the device system clock (for example Dexcom systemTime). Read as UTC unless a value carries its own zone designator. Used only by the two-clock checks DUP-002 and DUP-003; when absent those rules are reported as not executed."
         }
       }
     },

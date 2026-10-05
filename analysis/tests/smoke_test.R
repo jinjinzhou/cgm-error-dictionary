@@ -334,6 +334,12 @@ file_order_test_status <- system2(
 )
 stopifnot(identical(file_order_test_status, 0L))
 
+sequence_rules_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "sequence_rules_test.R")
+)
+stopifnot(identical(sequence_rules_test_status, 0L))
+
 partitioned_preflight_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "partitioned_preflight_test.R")
