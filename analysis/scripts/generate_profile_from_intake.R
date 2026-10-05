@@ -136,7 +136,8 @@ columns <- list(
 )
 optional_mapping <- c(
   glucose_original = "glucose_original_column",
-  glucose_censor = "glucose_censor_column"
+  glucose_censor = "glucose_censor_column",
+  system_time = "system_time_column"
 )
 for (canonical_name in names(optional_mapping)) {
   intake_name <- optional_mapping[[canonical_name]]

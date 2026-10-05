@@ -6,6 +6,7 @@ timestamp_column,Which column contains the CGM timestamp?,reading_time_utc,Maps 
 glucose_column,Which column contains glucose or a source glucose token?,glucose_value,Maps the glucose value
 glucose_original_column,Which optional column preserves the original glucose representation?,glucose_original,Preserves the original representation
 glucose_censor_column,Which optional column preserves Low or High status?,glucose_censor,Preserves device-censored states
+system_time_column,Which optional column holds the device system clock (for example Dexcom systemTime)? Leave blank if there is none.,,Enables the two-clock checks DUP-002 and DUP-003
 glucose_unit,What glucose unit does the source documentation declare?,mg/dL,Prevents unsafe unit inference
 timezone,What timezone applies to the mapped timestamp?,UTC,Defines timestamp interpretation
 timestamp_semantics,What does the mapped timestamp represent?,offset_aware_instant,Prevents guessing from timestamp appearance
