@@ -346,6 +346,12 @@ clinical_metric_registry_test_status <- system2(
 )
 stopifnot(identical(clinical_metric_registry_test_status, 0L))
 
+dup004_shift_and_censoring_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "dup004_shift_and_censoring_test.R")
+)
+stopifnot(identical(dup004_shift_and_censoring_test_status, 0L))
+
 hypoglycemia_event_definition_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "hypoglycemia_event_definition_test.R")

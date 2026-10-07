@@ -414,6 +414,13 @@ rules:
         - 60
         - 300
         - 1440
+      search_any_shift: true
+      any_shift_minimum_sequence_length: 36
+      censored_values_mg_dl:
+        - 39
+        - 401
+      minimum_distinct_values: 3
+      maximum_window_repeats: 20
     default_action: manual_review
     modifies: none
     clinical_risk:

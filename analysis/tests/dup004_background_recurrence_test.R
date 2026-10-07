@@ -18,7 +18,8 @@ plateau_findings <- detect_fixed_shift_sequences(
   "patient_id",
   "timestamp",
   "glucose_mg_dl",
-  candidate_shift_minutes = 60
+  candidate_shift_minutes = 60,
+  minimum_distinct_values = 1L
 )
 stopifnot(
   identical(serialize(plateau, NULL), plateau_before),
@@ -26,6 +27,11 @@ stopifnot(
   all(plateau_findings$reference_end < plateau_findings$candidate_start),
   all(!plateau_findings$windows_overlap)
 )
+# With the governed default, a run must hold at least three distinct values,
+# so flat stretches (SIGNAL-002) are not reported as repeated sequences.
+stopifnot(nrow(detect_fixed_shift_sequences(
+  plateau, "patient_id", "timestamp", "glucose_mg_dl"
+)) == 0L)
 
 periodic <- dup004_generate_family(
   "exact_daily_periodic",

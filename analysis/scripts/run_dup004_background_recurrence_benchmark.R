@@ -152,10 +152,11 @@ reference_negative_zero_recurrence <- all(
     scenario_summary$family_role == "reference_negative"
   ] == 0L
 )
-plateau_stress_detected <- shift_summary$participants_with_candidate[
-  shift_summary$scenario == "piecewise_flat" &
-    shift_summary$shift_minutes == 60
-] == participant_count
+# A run must hold at least minimum_distinct_values (3) distinct values, so
+# flat stretches are left to SIGNAL-002 and are not reported here.
+plateau_stress_not_reported <- scenario_summary$participants_with_candidate[
+  scenario_summary$scenario == "piecewise_flat"
+] == 0L
 periodic_stress_detected <- shift_summary$participants_with_candidate[
   shift_summary$scenario == "exact_daily_periodic" &
     shift_summary$shift_minutes == 1440
@@ -165,7 +166,7 @@ invariants <- list(
   input_immutable = input_immutable,
   overlap_guard_rejects_five_minute_shift = overlap_guard_passed,
   reference_negative_zero_recurrence_observed = reference_negative_zero_recurrence,
-  designed_plateau_stress_detected_at_60_minutes = plateau_stress_detected,
+  designed_plateau_stress_not_reported = plateau_stress_not_reported,
   designed_periodic_stress_detected_at_1440_minutes = periodic_stress_detected,
   all_injected_exact_sequences_recovered = all_injections_recovered,
   all_reported_windows_nonoverlapping =
@@ -216,6 +217,11 @@ validation_summary <- list(
   ),
   seed = seed,
   candidate_shift_minutes = as.list(candidate_shifts),
+  search_any_shift = TRUE,
+  any_shift_minimum_sequence_length = 36L,
+  censored_values_mg_dl = list(39, 401),
+  minimum_distinct_values = 3L,
+  maximum_window_repeats = 20L,
   minimum_sequence_length = 12L,
   minimum_value_agreement = 0.95,
   expected_interval_minutes = 5,
