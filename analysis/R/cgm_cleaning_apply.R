@@ -159,6 +159,12 @@ canonicalize_observations <- function(input_files, dataset_profile, device_profi
     inferred_censor
   )
   glucose_numeric <- suppressWarnings(as.numeric(raw_glucose_token))
+  if (device_rule_enabled(device_profile, "VALUE-003")) {
+    glucose_censor <- classify_numeric_censor_codes(
+      glucose_numeric, glucose_censor, device_glucose,
+      dataset_profile$glucose_unit
+    )
+  }
   censor_mapped <- rep(FALSE, nrow(data))
   if (device_rule_enabled(device_profile, "VALUE-003")) {
     censor_mapped <- glucose_censor %in% c("low", "high")

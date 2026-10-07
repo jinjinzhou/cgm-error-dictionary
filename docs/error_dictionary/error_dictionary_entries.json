@@ -341,8 +341,8 @@
       }
     },
     "VALUE-003": {
-      "plain": "The device said Low or High instead of a number. It is a censored reading, not a measurement of 39 or 401.",
-      "detector": "cgm |> mutate(\n  censor  = case_when(glucose_raw %in% c(\"Low\", \"LO\")  ~ \"low\",\n                      glucose_raw %in% c(\"High\", \"HI\") ~ \"high\"),\n  glucose = case_when(censor == \"low\"  ~ 39,\n                      censor == \"high\" ~ 401,\n                      TRUE ~ suppressWarnings(as.numeric(glucose_raw))))\n# Keep `censor`. Re-run metrics with 40/400 and with exclusion as sensitivity analyses.",
+      "plain": "The device said Low or High instead of a number, or wrote its numeric code for Low or High (39 and 401 mg/dL in Dexcom exports). It is a censored reading, not a measurement of 39 or 401.",
+      "detector": "cgm |> mutate(\n  censor  = case_when(glucose_raw %in% c(\"Low\", \"LO\", \"39\")   ~ \"low\",   # 39/401: only where the\n                      glucose_raw %in% c(\"High\", \"HI\", \"401\") ~ \"high\"), # device writes numeric codes\n  glucose = case_when(censor == \"low\"  ~ 39,\n                      censor == \"high\" ~ 401,\n                      TRUE ~ suppressWarnings(as.numeric(glucose_raw))))\n# Keep `censor`. Re-run metrics with 40/400 and with exclusion as sensitivity analyses.",
       "fixture": {
         "columns": [
           "glucose_raw",
