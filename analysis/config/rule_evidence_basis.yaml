@@ -253,7 +253,7 @@ entries:
     external_source_ids: [PROV-OPENLINEAGE-RUN-FACETS, DQ-OHDSI-2021]
     parameter_status: structural
     rationale: Same-code reruns on identical inputs should preserve analytical content after excluding intentional run metadata.
-    claim_boundary: No synthetic repeat-run test is registered yet; same-code reruns do not establish cross-environment reproducibility.
+    claim_boundary: Synthetic same-environment repeat runs are tested; same-code reruns do not establish cross-environment reproducibility.
 
   - rule_id: PRIVACY-001
     evidence_basis: framework_plus_project

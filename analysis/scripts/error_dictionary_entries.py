@@ -405,13 +405,17 @@ bin5 <- function(t) as.POSIXct(floor(as.numeric(t) / 300) * 300, tz = "UTC")
     ),
     "ANALYSIS-002": dict(
         plain="A value was invented across a gap that is too long, or across a sensor change.",
-        detector="""cgm |> arrange(pid, ts) |> group_by(pid) |>
-  mutate(gap_min = as.numeric(ts - lag(ts), units = "mins"),
-         segment = cumsum(is.na(gap_min) | gap_min > 15 |
-                          sensor_id != lag(sensor_id))) |>
-  # interpolate only inside a segment, never across one""",
+        detector="""# analysis/R/cgm_interpolation_checks.R
+grid <- gap_aware_grid(raw, "pid", "ts", "glucose",
+                       interval_minutes = 5, max_gap_minutes = 15,
+                       session_col = "sensor_id")
+# segments break at gap > 15 min or a sensor change; approx() runs inside a
+# segment only, so nothing is invented across a gap
+flags <- detect_interpolation_across_gaps(raw, derived, "pid", "ts",
+                                          max_gap_minutes = 15,
+                                          session_col = "sensor_id")""",
         ml_impact="Interpolated stretches are smooth and predictable; a forecaster trained on them looks better than it is.",
-        evidence=dict(note="No synthetic test yet."),
+        evidence=dict(synthetic="A naive grid across a 40-minute gap, a sensor change and the series ends was flagged; the gap-aware grid had no flags and kept every raw reading."),
     ),
     "ANALYSIS-003": dict(
         plain="Percent-of-readings was reported as percent-of-time although the readings are not evenly spaced.",
@@ -467,11 +471,13 @@ yaml::write_yaml(manifest, file.path(out, "run_manifest.yaml"))""",
     ),
     "PROV-003": dict(
         plain="Running the same code on the same input twice gives different counts or metrics.",
-        detector="""a <- run_pipeline(raw); b <- run_pipeline(raw)
-stopifnot(identical(a$counts, b$counts))
-stopifnot(isTRUE(all.equal(a$metrics, b$metrics, tolerance = 1e-6)))""",
+        detector="""# analysis/scripts/check_idempotence.R RUN_A RUN_B  (exit 0 identical, 1 not)
+cmp <- compare_run_directories(run_a, run_b, tolerance = 1e-6)
+# tables compared after sorting rows; run ids, run times and fingerprints of
+# generated files excluded
+stopifnot(all(cmp$identical))""",
         ml_impact="Non-deterministic preprocessing makes every model comparison confounded by the run.",
-        evidence=dict(note="No synthetic repeat-run test yet."),
+        evidence=dict(synthetic="Repeat in-memory, partitioned and approved-pipeline runs on identical inputs were identical; a changed reading was detected."),
     ),
     # ---------------------------------------------------------- privacy_release
     "PRIVACY-001": dict(
