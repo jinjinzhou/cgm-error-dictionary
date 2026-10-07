@@ -661,6 +661,15 @@ set_result("FILE-002", "passed", "Every selected file contained the three requir
 glucose_unit <- tolower(gsub(" ", "", dataset_profile$glucose_unit))
 unit_supported <- glucose_unit %in% c("mg/dl", "mgdl", "mmol/l", "mmoll")
 unit_is_mmol <- glucose_unit %in% c("mmol/l", "mmoll")
+source(file.path(analysis_root, "R", "cgm_unit_checks.R"))
+# FILE-003 row-level screen (detection only); buckets hold complete
+# participants, so per-bucket runs equal whole-dataset runs.
+unit_switch_min_run <- as.integer(
+  rule_by_id[["FILE-003"]]$parameters$unit_switch_min_consecutive_readings %||% 12L
+)
+unit_screen_executed <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+unit_switch_run_count <- 0
 if (!unit_supported) {
   write_issues(
     "FILE-003",
@@ -1200,6 +1209,38 @@ for (bucket_position in seq_along(active_bucket_ids)) {
     )
   }
 
+  if (unit_screen_executed && "FILE-003" %in% selected_rule_ids) {
+    unit_switch_runs <- detect_unit_switch_runs(
+      staged[, .(
+        patient_id,
+        timestamp,
+        raw_value = fifelse(
+          glucose_censor == "none" & !invalid_glucose,
+          if (unit_is_mmol) glucose_value / 18 else glucose_value,
+          NA_real_
+        ),
+        source_order = source_file_ordinal * 1e10 + source_row_number,
+        source_file_ordinal,
+        source_row_number
+      )],
+      declared_unit_is_mmol = unit_is_mmol,
+      analytical_min_mg_dl = device_glucose$analytical_min_mg_dl,
+      analytical_max_mg_dl = device_glucose$analytical_max_mg_dl,
+      min_run = unit_switch_min_run,
+      id_columns = c("source_file_ordinal", "source_row_number")
+    )
+    unit_switch_run_count <- unit_switch_run_count + nrow(unit_switch_runs)
+    write_issues(
+      "FILE-003",
+      unit_switch_runs,
+      FILE003_UNIT_SWITCH_REASON,
+      scope = "file_or_record",
+      original_value = unit_switch_runs$original_value,
+      affected_record_count = unit_switch_runs$group_records,
+      result_status_override = "failed"
+    )
+  }
+
   temporal <- staged[which(!staged$invalid_timestamp), .(
     patient_id,
     timestamp,
@@ -1393,13 +1434,14 @@ for (sequence_rule_id in sequence_rule_ids_selected) {
 
 set_result(
   "FILE-003",
-  if (!unit_supported) "failed" else if (unit_is_mmol) "warning" else "passed",
+  if (!unit_supported || unit_switch_run_count > 0) "failed" else if (unit_is_mmol) "warning" else "passed",
   if (!unit_supported) {
     "The declared glucose unit is unsupported; range checks and metric-definition checks were not executed."
-  } else if (unit_is_mmol) {
-    "The audit view standardized the single declared mmol/L unit to mg/dL; row-level unit variation was not testable."
   } else {
-    "The single declared glucose unit is mg/dL; row-level unit variation was not testable."
+    file003_status_text(
+      unit_supported, unit_is_mmol, unit_switch_run_count,
+      unit_screen_executed, unit_switch_min_run
+    )
   },
   coverage = "partial"
 )

@@ -168,6 +168,7 @@ rules:
     parameters:
       canonical_unit: mg/dL
       mmol_l_to_mg_dl_multiplier: 18.0
+      unit_switch_min_consecutive_readings: 12
     default_action: standardize
     modifies: glucose
     clinical_risk:

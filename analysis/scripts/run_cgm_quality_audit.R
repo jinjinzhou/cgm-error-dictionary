@@ -506,6 +506,47 @@ result_for_findings <- function(rule_id, findings) {
 set_result("FILE-001", "passed", "Every selected Parquet file exposed a readable schema.")
 set_result("FILE-002", "passed", "Every selected file contained the three required mapped columns.")
 
+source(file.path(analysis_root, "R", "cgm_unit_checks.R"))
+# FILE-003 row-level screen (detection only): a sustained run of readings
+# whose values fit the other unit. Needs the device-profile analytical bounds.
+unit_switch_min_run <- as.integer(
+  rule_by_id[["FILE-003"]]$parameters$unit_switch_min_consecutive_readings %||% 12L
+)
+unit_screen_executed <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+unit_switch_runs <- if (unit_screen_executed) {
+  detect_unit_switch_runs(
+    audit[!invalid_patient, .(
+      patient_id,
+      timestamp,
+      raw_value = fifelse(
+        glucose_censor == "none" & !invalid_glucose,
+        if (unit_is_mmol) glucose_mg_dl / 18 else glucose_mg_dl,
+        NA_real_
+      ),
+      source_order = source_record_index,
+      source_record_index
+    )],
+    declared_unit_is_mmol = unit_is_mmol,
+    analytical_min_mg_dl = device_glucose$analytical_min_mg_dl,
+    analytical_max_mg_dl = device_glucose$analytical_max_mg_dl,
+    min_run = unit_switch_min_run,
+    id_columns = "source_record_index"
+  )
+} else {
+  data.table()
+}
+if (nrow(unit_switch_runs)) {
+  add_issues(
+    "FILE-003",
+    unit_switch_runs,
+    FILE003_UNIT_SWITCH_REASON,
+    scope = "file_or_record",
+    original_value = unit_switch_runs$original_value,
+    affected_record_count = unit_switch_runs$group_records
+  )
+}
+
 if (!unit_supported) {
   unit_issue <- data.table(dummy = 1L)
   add_issues(
@@ -515,12 +556,6 @@ if (!unit_supported) {
     scope = "file_or_record",
     original_value = dataset_profile$glucose_unit,
     affected_record_count = row_count
-  )
-  set_result(
-    "FILE-003",
-    "failed",
-    "The declared glucose unit is unsupported; value checks are not interpretable and row-level unit variation was not testable.",
-    coverage = "partial"
   )
 } else if (unit_is_mmol) {
   unit_issue <- data.table(dummy = 1L)
@@ -533,20 +568,16 @@ if (!unit_supported) {
     corrected_value = "mg/dL",
     affected_record_count = row_count
   )
-  set_result(
-    "FILE-003",
-    "warning",
-    "The audit view standardized the single declared mmol/L unit to mg/dL; row-level unit variation was not testable.",
-    coverage = "partial"
-  )
-} else {
-  set_result(
-    "FILE-003",
-    "passed",
-    "The single declared glucose unit is mg/dL; row-level unit variation was not testable.",
-    coverage = "partial"
-  )
 }
+set_result(
+  "FILE-003",
+  if (!unit_supported || nrow(unit_switch_runs)) "failed" else if (unit_is_mmol) "warning" else "passed",
+  file003_status_text(
+    unit_supported, unit_is_mmol, nrow(unit_switch_runs),
+    unit_screen_executed, unit_switch_min_run
+  ),
+  coverage = "partial"
+)
 
 id_rows <- audit[invalid_patient]
 add_issues(

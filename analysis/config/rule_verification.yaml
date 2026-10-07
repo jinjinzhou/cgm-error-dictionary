@@ -38,11 +38,12 @@ entries:
   - rule_id: FILE-003
     verification_status: partially_evaluated
     repository_handlers: [run_cgm_quality_audit.R, run_cgm_quality_audit_partitioned.R]
-    evaluated_datasets: [deterministic_profile_audit_fixture, deterministic_unknown_unit_fixture]
+    evaluated_datasets: [deterministic_profile_audit_fixture, deterministic_unknown_unit_fixture, tool_audit_test_files, deterministic_unit_switch_fixture]
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/partitioned_audit_test.R
-    claim_boundary: The runners validate one declared file-level unit, support an internal mmol/L-to-mg/dL audit view, and skip unit-dependent checks when the unit is unknown; row-level unit variation and production conversion outputs remain unverified.
+      - ../tests/unit_switch_test.R
+    claim_boundary: The runners validate one declared file-level unit, support an internal mmol/L-to-mg/dL audit view, and skip unit-dependent checks when the unit is unknown. Both runners also flag, for human review, a run of at least 12 consecutive readings whose values fit the other unit (tool-audit file F11); the flagged readings are not converted or assigned a unit. A switch that leaves values plausible in both units, a per-row unit column, and production conversion outputs remain unverified.
 
   - rule_id: ID-001
     verification_status: partially_evaluated

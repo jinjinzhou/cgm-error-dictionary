@@ -73,7 +73,7 @@
     },
     "FILE-003": {
       "plain": "You do not know whether glucose is in mg/dL or mmol/L, or the unit changes mid-file.",
-      "detector": "# Declare the unit once. Never infer it from the value range.\nstopifnot(unit %in% c(\"mg/dL\", \"mmol/L\"))\nif (unit == \"mmol/L\") cgm$glucose <- cgm$glucose * 18",
+      "detector": "# Declare the unit once. Never infer it from the value range.\nstopifnot(unit %in% c(\"mg/dL\", \"mmol/L\"))\nif (unit == \"mmol/L\") cgm$glucose <- cgm$glucose * 18\n# Flag (do not convert) an hour or more of readings that fit the other unit\nlo <- if (unit == \"mg/dL\") 39 / 18 else 39; hi <- if (unit == \"mg/dL\") 401 / 18 else 401\ncgm |> arrange(pid, ts) |> group_by(pid) |>\n  mutate(run = consecutive_id(glucose >= lo & glucose <= hi)) |>\n  group_by(pid, run) |> filter(all(glucose >= lo & glucose <= hi), n() >= 12)",
       "fixture": {
         "columns": [
           "glucose",
@@ -100,7 +100,7 @@
       },
       "ml_impact": "An 18-fold scale error in part of the data is catastrophic for any model and invisible to most loss curves.",
       "evidence": {
-        "synthetic": "Unit-dependent checks are skipped when the unit is unknown rather than guessed."
+        "synthetic": "Unit-dependent checks are skipped when the unit is unknown rather than guessed. The four mmol/L days in tool-audit test file F11 are flagged as two runs (1,128 of 1,152 readings); no other test file is flagged."
       }
     },
     "ID-001": {
