@@ -430,13 +430,14 @@ sources:
   last_verified: '2026-10-03'
 - id: COHORT-AIREADI-PROTOCOL-2025
   evidence_class: peer_reviewed
-  currently_cited: false
   title: Cross-sectional design and protocol for Artificial Intelligence Ready and
     Equitable Atlas for Diabetes Insights (AI-READI)
   publisher: BMJ Open
   year: 2025
   url: https://pmc.ncbi.nlm.nih.gov/articles/PMC11800295/
   last_verified: '2026-10-03'
+  note: Cited in the manuscript as the AI-READI study protocol; not referenced by a
+    dictionary rule.
 - id: GOV-AIREADI-LICENSE-V3
   evidence_class: authoritative
   currently_cited: false
@@ -506,7 +507,7 @@ sources:
   publisher: OpenLineage
   url: https://openlineage.io/docs/spec/facets/run-facets/
   last_verified: '2026-10-03'
-- id: PRIV-HHS-DEIDENTIFICATION-2025
+- id: PRIV-HHS-DEIDENTIFICATION-2012
   evidence_class: authoritative
   title: Guidance Regarding Methods for De-identification of Protected Health Information
     in Accordance with the HIPAA Privacy Rule
