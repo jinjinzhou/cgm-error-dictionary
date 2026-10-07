@@ -55,10 +55,11 @@
   "entries": {
     "FILE-001": {
       "plain": "The file cannot be read to the end, so you do not know what you are missing.",
-      "detector": "files <- list.files(dir, \"\\\\.parquet$\", full.names = TRUE)\nopens <- vapply(files, function(f)\n  !inherits(try(arrow::open_dataset(f)$schema, silent = TRUE), \"try-error\"),\n  logical(1))\nquarantine <- files[!opens]",
+      "detector": "files <- list.files(dir, \"\\\\.parquet$\", full.names = TRUE)\nopens <- vapply(files, function(f)\n  !inherits(try(arrow::open_dataset(f)$schema, silent = TRUE), \"try-error\"),\n  logical(1))\nif (any(!opens)) stop(\"Unreadable file(s): \", paste(files[!opens], collapse = \", \"))\n# default action: stop the whole run; fix or remove the file, then re-run",
       "ml_impact": "Silent loss of whole participants or periods biases the training population before any modeling starts.",
       "evidence": {
-        "synthetic": "A deliberately malformed Parquet fixture is detected and blocks the audit."
+        "synthetic": "A deliberately malformed Parquet fixture is detected and stops the audit.",
+        "note": "Default action: stop the whole run (not quarantine one file and continue)."
       }
     },
     "FILE-002": {
@@ -66,7 +67,8 @@
       "detector": "required <- c(\"pid\", \"ts\", \"glucose\")      # after applying your column mapping\nmissing  <- setdiff(required, names(cgm))\nstopifnot(length(missing) == 0)",
       "ml_impact": "A silently renamed column turns into a wrong join or a wrong feature; the model trains on the wrong grain without an error.",
       "evidence": {
-        "synthetic": "A missing mapped field blocks the audit."
+        "synthetic": "A missing mapped field stops the audit.",
+        "note": "Default action: stop the whole run."
       }
     },
     "FILE-003": {
@@ -636,7 +638,8 @@
       "detector": "in_range <- glucose >= 70 & glucose <= 180\ntir_readings <- mean(in_range)\nw <- pmin(as.numeric(lead(ts) - ts, units = \"mins\"), 15)     # bounded interval weights\ntir_time <- sum(w * in_range, na.rm = TRUE) / sum(w, na.rm = TRUE)\n# report both; they diverge when sampling is irregular",
       "ml_impact": "Any label derived from reading counts inherits the missingness pattern of the sensor.",
       "evidence": {
-        "synthetic": "Two interval-irregularity warnings on 90 records."
+        "synthetic": "Two interval-irregularity warnings on 90 records.",
+        "note": "Currently the audit only warns. The goal is to recalculate the metrics with time weighting and report both."
       }
     },
     "ANALYSIS-004": {
@@ -652,7 +655,8 @@
       "detector": "thresholds <- list(tir = c(70, 180), titr = c(70, 140),\n                   tbr = 70, tbr_level2 = 54, tar = 180, tar_level2 = 250,\n                   cv_target = 36)\n# One versioned definition file. Every table cites its version.\n# Any detrending, smoothing, clipping, or winsorization is declared and sensitivity-tested.",
       "ml_impact": "A target defined two ways is two targets; the model fits whichever one the training split happened to use.",
       "evidence": {
-        "synthetic": "Range boundaries and metric partition invariants verified on the synthetic smoke fixture."
+        "synthetic": "Range boundaries and metric partition invariants verified on the synthetic smoke fixture.",
+        "note": "Not yet: declaring smoothing or other transformations, comparing definitions between runs, or inspecting downstream code and reports."
       }
     },
     "PROV-001": {
@@ -660,7 +664,8 @@
       "detector": "stopifnot(cleaned_path != raw_path)\nissue_log <- excluded |>\n  select(pid, ts, glucose, rule_id, action, reason, run_id)   # one row per removed record\narrow::write_parquet(issue_log, file.path(out, \"cleaning_log.parquet\"))",
       "ml_impact": "Without the raw layer you cannot re-clean when a rule changes, and you cannot test whether cleaning improved the model.",
       "evidence": {
-        "synthetic": "Input checksums unchanged after every audit and cleaning run."
+        "synthetic": "Input checksums unchanged after every audit and cleaning run.",
+        "note": "Limitation: the code cannot make the raw storage read-only; that needs local access controls."
       }
     },
     "PROV-002": {
@@ -668,7 +673,8 @@
       "detector": "manifest <- list(\n  input_sha256      = digest::digest(file = raw_path, algo = \"sha256\"),\n  checklist_version = \"0.2.9\", software_version = ver, run_id = run_id,\n  parameters        = params)\nyaml::write_yaml(manifest, file.path(out, \"run_manifest.yaml\"))",
       "ml_impact": "A model card that cannot name its data lineage cannot be audited.",
       "evidence": {
-        "synthetic": "Run manifests, row counts, and checksums verified on synthetic fixtures."
+        "synthetic": "Run manifests, row counts, and checksums verified on synthetic fixtures.",
+        "note": "Limitation: the code commit, the audit's R and package versions, and a dataset changelog are not recorded."
       }
     },
     "PROV-003": {

@@ -133,10 +133,12 @@ ENTRIES = {
 opens <- vapply(files, function(f)
   !inherits(try(arrow::open_dataset(f)$schema, silent = TRUE), "try-error"),
   logical(1))
-quarantine <- files[!opens]""",
+if (any(!opens)) stop("Unreadable file(s): ", paste(files[!opens], collapse = ", "))
+# default action: stop the whole run; fix or remove the file, then re-run""",
         ml_impact="Silent loss of whole participants or periods biases the training population before any modeling starts.",
         evidence=dict(
-                      synthetic="A deliberately malformed Parquet fixture is detected and blocks the audit."),
+                      synthetic="A deliberately malformed Parquet fixture is detected and stops the audit.",
+                      note="Default action: stop the whole run (not quarantine one file and continue)."),
     ),
     "FILE-002": dict(
         plain="A column you need is absent, renamed, retyped, or hidden somewhere unexpected.",
@@ -145,7 +147,8 @@ missing  <- setdiff(required, names(cgm))
 stopifnot(length(missing) == 0)""",
         ml_impact="A silently renamed column turns into a wrong join or a wrong feature; the model trains on the wrong grain without an error.",
         evidence=dict(
-                      synthetic="A missing mapped field blocks the audit."),
+                      synthetic="A missing mapped field stops the audit.",
+                      note="Default action: stop the whole run."),
     ),
     "FILE-003": dict(
         plain="You do not know whether glucose is in mg/dL or mmol/L, or the unit changes mid-file.",
@@ -422,7 +425,8 @@ tir_time <- sum(w * in_range, na.rm = TRUE) / sum(w, na.rm = TRUE)
 # report both; they diverge when sampling is irregular""",
         ml_impact="Any label derived from reading counts inherits the missingness pattern of the sensor.",
         evidence=dict(
-                      synthetic="Two interval-irregularity warnings on 90 records."),
+                      synthetic="Two interval-irregularity warnings on 90 records.",
+                      note="Currently the audit only warns. The goal is to recalculate the metrics with time weighting and report both."),
     ),
     "ANALYSIS-004": dict(
         plain="Raw and cleaned metrics were computed over different windows, so the difference is the window and not the cleaning.",
@@ -442,7 +446,8 @@ cleaned_w <- cleaned |> inner_join(anchor, by = "pid") |> filter(ts >= t0, ts < 
 # One versioned definition file. Every table cites its version.
 # Any detrending, smoothing, clipping, or winsorization is declared and sensitivity-tested.""",
         ml_impact="A target defined two ways is two targets; the model fits whichever one the training split happened to use.",
-        evidence=dict(synthetic="Range boundaries and metric partition invariants verified on the synthetic smoke fixture."),
+        evidence=dict(synthetic="Range boundaries and metric partition invariants verified on the synthetic smoke fixture.",
+                      note="Not yet: declaring smoothing or other transformations, comparing definitions between runs, or inspecting downstream code and reports."),
     ),
     # --------------------------------------------- provenance_reproducibility
     "PROV-001": dict(
@@ -453,7 +458,8 @@ issue_log <- excluded |>
 arrow::write_parquet(issue_log, file.path(out, "cleaning_log.parquet"))""",
         ml_impact="Without the raw layer you cannot re-clean when a rule changes, and you cannot test whether cleaning improved the model.",
         evidence=dict(
-                      synthetic="Input checksums unchanged after every audit and cleaning run."),
+                      synthetic="Input checksums unchanged after every audit and cleaning run.",
+                      note="Limitation: the code cannot make the raw storage read-only; that needs local access controls."),
     ),
     "PROV-002": dict(
         plain="You cannot say which input, which rule versions, and which parameters produced a given cleaned file.",
@@ -463,7 +469,8 @@ arrow::write_parquet(issue_log, file.path(out, "cleaning_log.parquet"))""",
   parameters        = params)
 yaml::write_yaml(manifest, file.path(out, "run_manifest.yaml"))""",
         ml_impact="A model card that cannot name its data lineage cannot be audited.",
-        evidence=dict(synthetic="Run manifests, row counts, and checksums verified on synthetic fixtures."),
+        evidence=dict(synthetic="Run manifests, row counts, and checksums verified on synthetic fixtures.",
+                      note="Limitation: the code commit, the audit's R and package versions, and a dataset changelog are not recorded."),
     ),
     "PROV-003": dict(
         plain="Running the same code on the same input twice gives different counts or metrics.",
