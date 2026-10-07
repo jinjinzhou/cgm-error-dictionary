@@ -839,7 +839,7 @@ rules:
     scope: pipeline
     severity: high
     certainty: probable
-    implementation_status: proposed
+    implementation_status: implemented
     automation: full
     required_fields:
       - patient_id
@@ -1006,7 +1006,7 @@ rules:
     scope: processing_run
     severity: high
     certainty: definite
-    implementation_status: proposed
+    implementation_status: implemented
     automation: full
     required_fields: []
     detection: Re-running the same code and configuration on identical inputs changes record counts, flags, or clinical metrics.

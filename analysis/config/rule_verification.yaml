@@ -210,18 +210,23 @@ entries:
     claim_boundary: Verifies run manifests, row-count invariants, and checksums for the companion and partitioned runs on synthetic fixtures. As limitations, manifests record configuration, checklist, data-contract, device-registry, and runner versions, input checksums, outputs, and the run identifier, but not the code commit; the audit runners do not record the R and package versions (the patient-impact module does); no dataset changelog is produced although the entry requires one; and a derived file made outside these scripts cannot be linked back to its run.
 
   - rule_id: ANALYSIS-002
-    verification_status: not_verified
-    repository_handlers: []
-    evaluated_datasets: []
-    evidence_paths: []
-    claim_boundary: No handler or test in this repository yet. The complete rule also needs sensor-session boundaries.
+    verification_status: workflow_smoke_test_passed
+    repository_handlers: [gap_aware_grid, detect_interpolation_across_gaps]
+    evaluated_datasets: [deterministic_gap_and_sensor_change_fixture]
+    evidence_paths:
+      - ../R/cgm_interpolation_checks.R
+      - ../tests/interpolation_checks_test.R
+    claim_boundary: detect_interpolation_across_gaps() flags derived values made by interpolating across a gap longer than maximum_interpolation_gap_minutes, across a declared sensor/session boundary, or beyond the raw readings; gap_aware_grid() resamples within segments only and keeps raw readings unchanged. Verified on a deterministic fixture. Sensor-session boundaries are checked only when the dataset supplies a session column, and the audit runners do not call these functions; they apply to analysis code that resamples or imputes.
 
   - rule_id: PROV-003
-    verification_status: not_verified
-    repository_handlers: [idempotence_test.R]
-    evaluated_datasets: []
-    evidence_paths: []
-    claim_boundary: idempotence_test.R compares two existing run directories; no synthetic repeat-run test is registered yet.
+    verification_status: workflow_smoke_test_passed
+    repository_handlers: [compare_run_directories, check_idempotence.R]
+    evaluated_datasets: [deterministic_repeat_run_fixture]
+    evidence_paths:
+      - ../R/cgm_idempotence.R
+      - ../scripts/check_idempotence.R
+      - ../tests/idempotence_test.R
+    claim_boundary: Two in-memory audits, two partitioned audits of three files, and two approved audit-decide-clean pipelines on identical synthetic inputs gave identical tables, decisions and cleaned layers after run identifiers, run times and fingerprints of generated files were excluded; a changed reading was reported as a difference. Same-environment reruns only; this does not establish cross-environment reproducibility.
 
   - rule_id: PRIVACY-001
     verification_status: workflow_smoke_test_passed

@@ -376,6 +376,18 @@ hypoglycemia_event_definition_test_status <- system2(
 )
 stopifnot(identical(hypoglycemia_event_definition_test_status, 0L))
 
+interpolation_checks_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "interpolation_checks_test.R")
+)
+stopifnot(identical(interpolation_checks_test_status, 0L))
+
+idempotence_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "idempotence_test.R")
+)
+stopifnot(identical(idempotence_test_status, 0L))
+
 hypoglycemia_event_analysis_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "hypoglycemia_event_analysis_test.R")

@@ -627,10 +627,10 @@
     },
     "ANALYSIS-002": {
       "plain": "A value was invented across a gap that is too long, or across a sensor change.",
-      "detector": "cgm |> arrange(pid, ts) |> group_by(pid) |>\n  mutate(gap_min = as.numeric(ts - lag(ts), units = \"mins\"),\n         segment = cumsum(is.na(gap_min) | gap_min > 15 |\n                          sensor_id != lag(sensor_id))) |>\n  # interpolate only inside a segment, never across one",
+      "detector": "# analysis/R/cgm_interpolation_checks.R\ngrid <- gap_aware_grid(raw, \"pid\", \"ts\", \"glucose\",\n                       interval_minutes = 5, max_gap_minutes = 15,\n                       session_col = \"sensor_id\")\n# segments break at gap > 15 min or a sensor change; approx() runs inside a\n# segment only, so nothing is invented across a gap\nflags <- detect_interpolation_across_gaps(raw, derived, \"pid\", \"ts\",\n                                          max_gap_minutes = 15,\n                                          session_col = \"sensor_id\")",
       "ml_impact": "Interpolated stretches are smooth and predictable; a forecaster trained on them looks better than it is.",
       "evidence": {
-        "note": "No synthetic test yet."
+        "synthetic": "A naive grid across a 40-minute gap, a sensor change and the series ends was flagged; the gap-aware grid had no flags and kept every raw reading."
       }
     },
     "ANALYSIS-003": {
@@ -679,10 +679,10 @@
     },
     "PROV-003": {
       "plain": "Running the same code on the same input twice gives different counts or metrics.",
-      "detector": "a <- run_pipeline(raw); b <- run_pipeline(raw)\nstopifnot(identical(a$counts, b$counts))\nstopifnot(isTRUE(all.equal(a$metrics, b$metrics, tolerance = 1e-6)))",
+      "detector": "# analysis/scripts/check_idempotence.R RUN_A RUN_B  (exit 0 identical, 1 not)\ncmp <- compare_run_directories(run_a, run_b, tolerance = 1e-6)\n# tables compared after sorting rows; run ids, run times and fingerprints of\n# generated files excluded\nstopifnot(all(cmp$identical))",
       "ml_impact": "Non-deterministic preprocessing makes every model comparison confounded by the run.",
       "evidence": {
-        "note": "No synthetic repeat-run test yet."
+        "synthetic": "Repeat in-memory, partitioned and approved-pipeline runs on identical inputs were identical; a changed reading was detected."
       }
     },
     "PRIVACY-001": {

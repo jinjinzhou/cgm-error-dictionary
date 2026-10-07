@@ -56,8 +56,8 @@ input.
 ## Status of each rule
 
 A rule is **implemented** when code in this repository detects it and a
-synthetic test shows it working; otherwise it is **proposed**. Currently 28
-rules are implemented and 6 are proposed. `analysis/config/rule_verification.yaml`
+synthetic test shows it working; otherwise it is **proposed**. Currently 30
+rules are implemented and 4 are proposed. `analysis/config/rule_verification.yaml`
 names the test for each rule and states the limits of what it shows.
 
 ## Running the checks
