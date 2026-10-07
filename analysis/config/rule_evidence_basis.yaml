@@ -257,7 +257,7 @@ entries:
 
   - rule_id: PRIVACY-001
     evidence_basis: framework_plus_project
-    external_source_ids: [PRIV-HHS-DEIDENTIFICATION-2025]
+    external_source_ids: [PRIV-HHS-DEIDENTIFICATION-2012]
     parameter_status: context_dependent
     rationale: Participant codes, detailed dates, device identifiers, and other linkable fields require release-specific privacy review and an approved de-identification pathway; deterministic manifest, declaration, approval-state, file-type, checksum, and bounded-content checks can make that gate reproducible and fail closed.
     claim_boundary: The implemented preflight is a governance screen, not a legal determination; HIPAA applicability and an Expert Determination or Safe Harbor decision require the responsible institution and qualified privacy experts, and a passed scan does not authorize publication.
