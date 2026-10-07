@@ -386,13 +386,17 @@ cgm |> mutate(bin = bin5(display_time_corrected)) |>
     ),
     "COMPLETE-002": dict(
         plain="A participant wore the sensor for too little of the analysis window to trust their summary metrics.",
-        detector="""cgm |> group_by(pid) |>
-  summarise(days = as.numeric(max(ts) - min(ts), units = "days"),
-            coverage = n() / (days * 288)) |>
-  filter(coverage < 0.70)           # report; do not exclude by default""",
+        detector="""# dataset profile:  analysis_window: {days: 14, anchor: first_reading}
+cgm |> group_by(pid) |>
+  mutate(start = min(ts)) |>
+  filter(ts < start + lubridate::days(14)) |>
+  summarise(coverage = n_distinct(floor(as.numeric(ts - start, units = "mins") / 5))
+                       / (14 * 288)) |>
+  filter(coverage < 0.70)           # report; do not exclude by default
+# Reference implementation: analysis/R/cgm_coverage_checks.R, compute_window_coverage()""",
         ml_impact="Low-coverage participants have noisy targets and biased means; report coverage as a feature or weight rather than dropping them.",
         evidence=dict(
-                      synthetic="Coverage calculation exercised in the smoke test."),
+                      synthetic="Both audit engines flag the participants below 70% of a declared 14-day window on a deterministic fixture; duplicates and readings after the window do not count."),
     ),
     "COMPLETE-003": dict(
         plain="Gaps are more likely after certain glucose values or at certain hours, so the missing data are not missing at random.",

@@ -603,10 +603,10 @@
     },
     "COMPLETE-002": {
       "plain": "A participant wore the sensor for too little of the analysis window to trust their summary metrics.",
-      "detector": "cgm |> group_by(pid) |>\n  summarise(days = as.numeric(max(ts) - min(ts), units = \"days\"),\n            coverage = n() / (days * 288)) |>\n  filter(coverage < 0.70)           # report; do not exclude by default",
+      "detector": "# dataset profile:  analysis_window: {days: 14, anchor: first_reading}\ncgm |> group_by(pid) |>\n  mutate(start = min(ts)) |>\n  filter(ts < start + lubridate::days(14)) |>\n  summarise(coverage = n_distinct(floor(as.numeric(ts - start, units = \"mins\") / 5))\n                       / (14 * 288)) |>\n  filter(coverage < 0.70)           # report; do not exclude by default\n# Reference implementation: analysis/R/cgm_coverage_checks.R, compute_window_coverage()",
       "ml_impact": "Low-coverage participants have noisy targets and biased means; report coverage as a feature or weight rather than dropping them.",
       "evidence": {
-        "synthetic": "Coverage calculation exercised in the smoke test."
+        "synthetic": "Both audit engines flag the participants below 70% of a declared 14-day window on a deterministic fixture; duplicates and readings after the window do not count."
       }
     },
     "COMPLETE-003": {
