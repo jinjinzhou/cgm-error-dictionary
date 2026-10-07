@@ -854,19 +854,53 @@ if (device_rule_enabled(device_profile, "COMPLETE-001")) {
   )
 }
 
-if (is.null(dataset_profile$analysis_window)) {
+source(file.path(analysis_root, "R", "cgm_coverage_checks.R"))
+complete002_declared_window <- complete002_window(dataset_profile)
+complete002_interval <- suppressWarnings(as.numeric(
+  device_acquisition$nominal_interval_minutes %||% NA_real_
+))
+complete002_threshold <- as.numeric(
+  rule_by_id[["COMPLETE-002"]]$parameters$primary_minimum_coverage_pct %||% 70
+)
+if (is.null(complete002_declared_window)) {
   set_result(
     "COMPLETE-002",
     "skipped",
     "Coverage requires a declared analysis window; none was supplied, so no denominator was invented.",
     coverage = "not_executed"
   )
-} else {
+} else if (length(complete002_interval) != 1L || !is.finite(complete002_interval) ||
+           complete002_interval <= 0) {
   set_result(
     "COMPLETE-002",
     "skipped",
-    "Analysis-window coverage is reserved for audit runner version 0.2.0.",
+    paste0("Device profile `", device_profile$id, "` declares no nominal interval, so the expected number of readings is unknown."),
     coverage = "not_executed"
+  )
+} else {
+  window_coverage <- compute_window_coverage(
+    temporal, complete002_declared_window$days, complete002_interval
+  )
+  low_coverage <- window_coverage[coverage_pct < complete002_threshold]
+  add_issues(
+    "COMPLETE-002",
+    low_coverage,
+    paste0(
+      COMPLETE002_REASON_PREFIX, complete002_threshold, "% (",
+      complete002_declared_window$days, " days from the first reading); reported only, no record is excluded."
+    ),
+    scope = "participant_window",
+    original_value = complete002_original_value(low_coverage),
+    affected_record_count = low_coverage$records_in_window
+  )
+  set_result(
+    "COMPLETE-002",
+    if (nrow(low_coverage)) "warning" else "passed",
+    paste0(
+      nrow(low_coverage), " of ", nrow(window_coverage),
+      " participants have under ", complete002_threshold, "% of the expected readings in the first ",
+      complete002_declared_window$days, " days from their first reading."
+    )
   )
 }
 

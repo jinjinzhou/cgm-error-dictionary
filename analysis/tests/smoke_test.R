@@ -364,6 +364,12 @@ evidence_registry_test_status <- system2(
 )
 stopifnot(identical(evidence_registry_test_status, 0L))
 
+complete002_coverage_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "complete002_coverage_test.R")
+)
+stopifnot(identical(complete002_coverage_test_status, 0L))
+
 rule_evidence_basis_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   c(

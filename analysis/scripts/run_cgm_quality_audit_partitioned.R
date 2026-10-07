@@ -1010,6 +1010,18 @@ on.exit(try(close_interval_writer(), silent = TRUE), add = TRUE)
 valid_patient_count <- 0
 participants_with_valid_time <- 0
 regularity_threshold <- profile_definition$metric_estimand$minimum_pct_intervals_within_device_regularity %||% 99
+source(file.path(analysis_root, "R", "cgm_coverage_checks.R"))
+complete002_declared_window <- complete002_window(dataset_profile)
+complete002_interval <- suppressWarnings(as.numeric(
+  device_acquisition$nominal_interval_minutes %||% NA_real_
+))
+complete002_threshold <- as.numeric(
+  rule_by_id[["COMPLETE-002"]]$parameters$primary_minimum_coverage_pct %||% 70
+)
+complete002_ready <- !is.null(complete002_declared_window) &&
+  length(complete002_interval) == 1L && is.finite(complete002_interval) &&
+  complete002_interval > 0
+complete002_participants <- 0
 time_semantics_incomplete <- !timezone_known || identical(timestamp_semantics, "unknown")
 
 message(
@@ -1252,6 +1264,26 @@ for (bucket_position in seq_along(active_bucket_ids)) {
         result_status_override = "warning"
       )
     }
+
+    if (complete002_ready) {
+      window_coverage <- compute_window_coverage(
+        temporal, complete002_declared_window$days, complete002_interval
+      )
+      complete002_participants <- complete002_participants + nrow(window_coverage)
+      low_coverage <- window_coverage[coverage_pct < complete002_threshold]
+      write_issues(
+        "COMPLETE-002",
+        low_coverage,
+        paste0(
+          COMPLETE002_REASON_PREFIX, complete002_threshold, "% (",
+          complete002_declared_window$days, " days from the first reading); reported only, no record is excluded."
+        ),
+        scope = "participant_window",
+        original_value = complete002_original_value(low_coverage),
+        affected_record_count = low_coverage$records_in_window,
+        result_status_override = "warning"
+      )
+    }
   }
 
   if (bucket_position %% 25L == 0L ||
@@ -1449,16 +1481,28 @@ if (device_rule_enabled(device_profile, "COMPLETE-001")) {
     coverage = "not_executed"
   )
 }
-set_result(
-  "COMPLETE-002",
-  "skipped",
-  if (is.null(dataset_profile$analysis_window)) {
-    "Coverage requires a declared analysis window; none was supplied, so no denominator was invented."
-  } else {
-    "Analysis-window coverage is reserved for a later partitioned-runner version."
-  },
-  coverage = "not_executed"
-)
+if (complete002_ready) {
+  set_result(
+    "COMPLETE-002",
+    if (finding_counts[["COMPLETE-002"]]) "warning" else "passed",
+    paste0(
+      finding_counts[["COMPLETE-002"]], " of ", complete002_participants,
+      " participants have under ", complete002_threshold, "% of the expected readings in the first ",
+      complete002_declared_window$days, " days from their first reading."
+    )
+  )
+} else {
+  set_result(
+    "COMPLETE-002",
+    "skipped",
+    if (is.null(complete002_declared_window)) {
+      "Coverage requires a declared analysis window; none was supplied, so no denominator was invented."
+    } else {
+      paste0("Device profile `", device_profile$id, "` declares no nominal interval, so the expected number of readings is unknown.")
+    },
+    coverage = "not_executed"
+  )
+}
 if (device_rule_enabled(device_profile, "ANALYSIS-003")) {
   set_result(
     "ANALYSIS-003",
