@@ -24,7 +24,7 @@ entries:
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/partitioned_preflight_test.R
-    claim_boundary: The reference runner detects an unreadable Parquet file and blocks the audit with a file error report. Audit-only mode does not move or quarantine source files.
+    claim_boundary: The reference runner detects an unreadable Parquet file and stops the whole audit with a file error report, which is the dictionary's default action (stop_pipeline). No source file is moved or quarantined, and the readable files are not audited until the failing file is fixed or removed from the input.
 
   - rule_id: FILE-002
     verification_status: partially_evaluated
@@ -33,7 +33,7 @@ entries:
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/partitioned_preflight_test.R
-    claim_boundary: The reference runner detects absence of a required mapped field and blocks the audit. Broader schema-drift and type-compatibility cases remain unverified.
+    claim_boundary: The reference runner detects absence of a required mapped field and stops the whole audit, which is the dictionary's default action (stop_pipeline). Broader schema-drift and type-compatibility cases remain unverified.
 
   - rule_id: FILE-003
     verification_status: partially_evaluated
@@ -169,7 +169,7 @@ entries:
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/device_profile_resolution_test.R
-    claim_boundary: The audit reports interval irregularity and enables the rule only for verified device profiles. Whether reading proportions match duration-weighted proportions is not tested.
+    claim_boundary: The audit reports interval irregularity and enables the rule only for verified device profiles. It currently only warns; it does not recalculate metrics. The intended implementation recalculates the affected metrics with the declared timing-sensitivity methods (bounded_interval_weighted, bounded_regular_grid) and reports them beside the reading-proportion metrics. Whether reading proportions match duration-weighted proportions is not tested.
 
   - rule_id: ANALYSIS-004
     verification_status: workflow_smoke_test_passed
@@ -185,7 +185,7 @@ entries:
     evaluated_datasets: [synthetic_smoke_fixture]
     evidence_paths:
       - ../tests/smoke_test.R
-    claim_boundary: Verifies configured range boundaries and metric partition invariants on the synthetic smoke fixture.
+    claim_boundary: Verifies configured range boundaries and metric partition invariants on the synthetic smoke fixture; configuration validation checks that the clinical metric registry and this entry use the same boundaries. Not yet implemented in the current version are a declaration of nondefault signal transformations (detrending, smoothing, filtering, clipping, winsorization); a check that a declared one was sensitivity-tested; a comparison of metric definitions between runs or cohorts; an inspection of downstream code, tables, or reports; and writing the threshold_dictionary and declared_signal_transformations report fields in the audit output.
 
   - rule_id: PROV-001
     verification_status: partially_evaluated
@@ -196,7 +196,7 @@ entries:
       - ../tests/partitioned_audit_test.R
       - ../tests/partitioned_preflight_test.R
       - ../tests/partitioned_audit_scale_validation.R
-    claim_boundary: Outputs are written separately from inputs and input checksums remain unchanged. Identifier-bearing staging stays within the run directory and is removed on normal and tested error exits unless retention is explicit. Immutable-source and access-control governance outside this repository still requires local controls.
+    claim_boundary: Outputs are written separately from inputs and input checksums remain unchanged. Identifier-bearing staging stays within the run directory and is removed on normal and tested error exits unless retention is explicit. As a limitation, the code cannot make the source storage read-only or control who can change it; immutable-source and access-control governance outside this repository still requires local controls.
 
   - rule_id: PROV-002
     verification_status: workflow_smoke_test_passed
@@ -205,7 +205,7 @@ entries:
     evidence_paths:
       - ../tests/smoke_test.R
       - ../tests/partitioned_audit_test.R
-    claim_boundary: Verifies run manifests, row-count invariants, and checksums for the companion and partitioned runs on synthetic fixtures.
+    claim_boundary: Verifies run manifests, row-count invariants, and checksums for the companion and partitioned runs on synthetic fixtures. As limitations, manifests record configuration, checklist, data-contract, device-registry, and runner versions, input checksums, outputs, and the run identifier, but not the code commit; the audit runners do not record the R and package versions (the patient-impact module does); no dataset changelog is produced although the entry requires one; and a derived file made outside these scripts cannot be linked back to its run.
 
   - rule_id: ANALYSIS-002
     verification_status: not_verified
