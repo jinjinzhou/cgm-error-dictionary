@@ -151,11 +151,16 @@ stopifnot(length(missing) == 0)""",
         plain="You do not know whether glucose is in mg/dL or mmol/L, or the unit changes mid-file.",
         detector="""# Declare the unit once. Never infer it from the value range.
 stopifnot(unit %in% c("mg/dL", "mmol/L"))
-if (unit == "mmol/L") cgm$glucose <- cgm$glucose * 18""",
+if (unit == "mmol/L") cgm$glucose <- cgm$glucose * 18
+# Flag (do not convert) an hour or more of readings that fit the other unit
+lo <- if (unit == "mg/dL") 39 / 18 else 39; hi <- if (unit == "mg/dL") 401 / 18 else 401
+cgm |> arrange(pid, ts) |> group_by(pid) |>
+  mutate(run = consecutive_id(glucose >= lo & glucose <= hi)) |>
+  group_by(pid, run) |> filter(all(glucose >= lo & glucose <= hi), n() >= 12)""",
         fixture=dict(columns=["glucose", "unit", "flag"],
                      rows=[["180", "mg/dL", ""], ["10.0", "mmol/L", "convert ×18 → 180"], ["7.2", "(missing)", "FILE-003: unit unknown"]]),
         ml_impact="An 18-fold scale error in part of the data is catastrophic for any model and invisible to most loss curves.",
-        evidence=dict(synthetic="Unit-dependent checks are skipped when the unit is unknown rather than guessed."),
+        evidence=dict(synthetic="Unit-dependent checks are skipped when the unit is unknown rather than guessed. The four mmol/L days in tool-audit test file F11 are flagged as two runs (1,128 of 1,152 readings); no other test file is flagged."),
     ),
     # ------------------------------------------------------- identity_session
     "ID-001": dict(

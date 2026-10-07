@@ -249,6 +249,12 @@ complete003_test_status <- system2(
 )
 stopifnot(identical(complete003_test_status, 0L))
 
+unit_switch_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "unit_switch_test.R")
+)
+stopifnot(identical(unit_switch_test_status, 0L))
+
 checklist <- read_quality_checklist(
   read_analysis_config(temporary_config_path)
 )
