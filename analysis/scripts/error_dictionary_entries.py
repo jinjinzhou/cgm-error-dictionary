@@ -253,13 +253,15 @@ cgm |> filter(is.na(ts))""",
     ),
     "DUP-004": dict(
         plain="A run of readings is repeated later with a fixed offset, such as exactly one hour or one day, which is what a re-uploaded file with a clock change looks like.",
-        detector="""# For each pid and shift s in c(60, 300, 1440) minutes:
-#   take every 12-reading window at exact 5-min cadence,
-#   compare its glucose vector with the window starting s minutes later,
-#   flag when the two vectors are identical and the windows do not overlap.
+        detector="""# For each pid: follow each reading to the one 5 min later (copies may
+# interleave with the original readings), then compare glucose runs:
+#   shifts 60, 300, 1440 min: flag >= 12 identical readings
+#   any other shift (found from repeated 36-reading windows): flag >= 36
+# Not reported: runs of Low/High codes (39/401), runs with < 3 distinct
+# values (flat lines are SIGNAL-002), overlapping windows.
 # Reference implementation: analysis/R/cgm_quality_handlers.R, detect_fixed_shift_sequences()""",
         ml_impact="A copied day inflates apparent stability and can leak an identical sequence across a time-based split.",
-        evidence=dict(synthetic="45 of 45 injected sequences recovered. Background recurrence: 0 candidates in 50 iid and 50 autocorrelated 7-day traces, 1 in 50 low-innovation traces; flat and exactly daily-periodic stress traces are all flagged, by design.",
+        evidence=dict(synthetic="45 of 45 injected sequences recovered; a day repeated with a 62-minute shift found. Background recurrence: 0 candidates in 50 iid, 50 autocorrelated, 50 low-innovation and 50 flat 7-day traces; exactly daily-periodic stress traces are flagged, by design. No finding in the 17 other tool-audit files.",
                       note="Runs as a standalone detector; not yet part of the main audit runner."),
     ),
     # ----------------------------------------------------------- glucose_value

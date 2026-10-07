@@ -106,7 +106,7 @@ entries:
     external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2021]
     parameter_status: project_prespecified
     rationale: An exact glucose sequence in two distinct regular-cadence windows can screen for duplicated ingestion or a clock transformation, while overlap and flatline recurrence require separate handling.
-    claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
+    claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. The longer run required at unlisted shifts (36 readings), the exclusion of censored codes, and the three-distinct-value requirement are project choices that trade sensitivity for fewer chance matches. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
 
   - rule_id: VALUE-001
     evidence_basis: framework_plus_project

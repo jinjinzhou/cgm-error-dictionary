@@ -373,6 +373,64 @@ empty_fixed_shift_sequences <- function() {
   )
 }
 
+# Index of the reading one cadence step after each reading (within the
+# tolerance), or NA. Timestamps must be sorted.
+dup004_next_regular_reading <- function(timestamp_seconds, step_seconds,
+                                        tolerance_seconds) {
+  n <- length(timestamp_seconds)
+  if (!n) return(integer())
+  target <- timestamp_seconds + step_seconds
+  first <- findInterval(target - tolerance_seconds, timestamp_seconds,
+                        left.open = TRUE) + 1L
+  found <- first <= n
+  found[found] <- timestamp_seconds[first[found]] <= target[found] + tolerance_seconds
+  first[!found] <- NA_integer_
+  as.integer(first)
+}
+
+# Shifts (in seconds) at which a window of minimum_sequence_length regularly
+# spaced readings recurs with identical values. Windows that contain a
+# censored code or fewer than minimum_distinct_values distinct values are
+# not used as seeds:
+# flat stretches and Low/High runs recur by nature (SIGNAL-002, VALUE-003).
+# A pattern that recurs more than maximum_window_repeats times is periodic
+# rather than a repeated upload and is not used either. Listed shifts are
+# still checked for every window.
+dup004_discover_shift_seconds <- function(timestamp_seconds, glucose,
+                                          next_reading,
+                                          minimum_sequence_length,
+                                          minimum_shift_seconds,
+                                          censored_values,
+                                          maximum_window_repeats,
+                                          minimum_distinct_values = 3L) {
+  n <- length(timestamp_seconds)
+  if (n < 2L * minimum_sequence_length) return(numeric())
+  positions <- matrix(NA_integer_, nrow = n, ncol = minimum_sequence_length)
+  positions[, 1L] <- seq_len(n)
+  for (k in seq_len(minimum_sequence_length - 1L)) {
+    previous <- positions[, k]
+    positions[, k + 1L] <- ifelse(is.na(previous), NA_integer_,
+                                  next_reading[pmax(previous, 1L)])
+  }
+  complete <- stats::complete.cases(positions)
+  if (sum(complete) < 2L) return(numeric())
+  positions <- positions[complete, , drop = FALSE]
+  values <- matrix(glucose[positions], nrow = nrow(positions))
+  usable <- rowSums(matrix(values %in% censored_values, nrow = nrow(values))) == 0L &
+    apply(values, 1L, function(v) length(unique(v)) >= minimum_distinct_values)
+  if (sum(usable) < 2L) return(numeric())
+  starts <- positions[usable, 1L]
+  keys <- apply(values[usable, , drop = FALSE], 1L, paste, collapse = ",")
+  groups <- split(starts, keys)
+  groups <- groups[lengths(groups) >= 2L & lengths(groups) <= maximum_window_repeats]
+  if (!length(groups)) return(numeric())
+  shifts <- unlist(lapply(groups, function(start) {
+    pairs <- utils::combn(sort(start), 2L)
+    timestamp_seconds[pairs[2L, ]] - timestamp_seconds[pairs[1L, ]]
+  }), use.names = FALSE)
+  sort(unique(shifts[shifts > minimum_shift_seconds]))
+}
+
 detect_fixed_shift_sequences <- function(
     data,
     patient_col,
@@ -383,7 +441,12 @@ detect_fixed_shift_sequences <- function(
     candidate_shift_minutes = c(60, 300, 1440),
     expected_interval_minutes = 5,
     interval_tolerance_seconds = 1,
-    require_non_overlapping_windows = TRUE) {
+    require_non_overlapping_windows = TRUE,
+    search_any_shift = TRUE,
+    censored_values = c(39, 401),
+    maximum_window_repeats = 20L,
+    minimum_distinct_values = 3L,
+    any_shift_minimum_sequence_length = 36L) {
   assert_quality_columns(data, c(patient_col, timestamp_col, glucose_col))
 
   minimum_sequence_length <- suppressWarnings(
@@ -453,6 +516,36 @@ detect_fixed_shift_sequences <- function(
     }
   }
 
+  if (length(search_any_shift) != 1L || is.na(search_any_shift) ||
+      !is.logical(search_any_shift)) {
+    stop("search_any_shift must be TRUE or FALSE.", call. = FALSE)
+  }
+  censored_values <- suppressWarnings(as.numeric(unlist(censored_values)))
+  if (any(!is.finite(censored_values))) {
+    stop("censored_values must be finite numbers.", call. = FALSE)
+  }
+  minimum_distinct_values <- suppressWarnings(as.integer(minimum_distinct_values))
+  if (length(minimum_distinct_values) != 1L || is.na(minimum_distinct_values) ||
+      minimum_distinct_values < 1L) {
+    stop("minimum_distinct_values must be one integer of at least 1.", call. = FALSE)
+  }
+  any_shift_minimum_sequence_length <- suppressWarnings(
+    as.integer(any_shift_minimum_sequence_length)
+  )
+  if (length(any_shift_minimum_sequence_length) != 1L ||
+      is.na(any_shift_minimum_sequence_length) ||
+      any_shift_minimum_sequence_length < minimum_sequence_length) {
+    stop(
+      "any_shift_minimum_sequence_length must be an integer of at least minimum_sequence_length.",
+      call. = FALSE
+    )
+  }
+  maximum_window_repeats <- suppressWarnings(as.integer(maximum_window_repeats))
+  if (length(maximum_window_repeats) != 1L || is.na(maximum_window_repeats) ||
+      maximum_window_repeats < 2L) {
+    stop("maximum_window_repeats must be one integer of at least 2.", call. = FALSE)
+  }
+
   # The current governed defaults (12 readings and 0.95 agreement) require all
   # 12 values to match. Fail closed for a parameter combination that would
   # permit mismatches until a sliding-window implementation is separately
@@ -507,6 +600,7 @@ detect_fixed_shift_sequences <- function(
   by_patient <- split(working, working$.patient_id, drop = TRUE)
   findings <- list()
   finding_index <- 0L
+  listed_shift_seconds <- candidate_shift_minutes * 60
   for (patient_data in by_patient) {
     patient_data <- patient_data[
       order(patient_data$.timestamp, patient_data$.source_row),
@@ -514,31 +608,58 @@ detect_fixed_shift_sequences <- function(
       drop = FALSE
     ]
     timestamp_seconds <- as.numeric(patient_data$.timestamp)
-    for (shift_minutes in candidate_shift_minutes) {
-      candidate_position <- match(
-        timestamp_seconds + shift_minutes * 60,
-        timestamp_seconds
-      )
+    glucose <- patient_data$.glucose
+    # The next reading one cadence step later (within the tolerance), whether
+    # or not another reading lies between them. A repeated block appended with
+    # a shift that is not a multiple of the cadence interleaves with the
+    # original readings, so adjacency in time order cannot be required.
+    next_reading <- dup004_next_regular_reading(
+      timestamp_seconds, expected_interval_seconds, interval_tolerance_seconds
+    )
+    shift_seconds <- listed_shift_seconds
+    if (isTRUE(search_any_shift)) {
+      shift_seconds <- c(shift_seconds, dup004_discover_shift_seconds(
+        timestamp_seconds, glucose, next_reading,
+        minimum_sequence_length = any_shift_minimum_sequence_length,
+        minimum_shift_seconds = if (isTRUE(require_non_overlapping_windows)) {
+          maximum_reference_span_seconds
+        } else 0,
+        censored_values = censored_values,
+        maximum_window_repeats = maximum_window_repeats,
+        minimum_distinct_values = max(minimum_distinct_values, 3L)
+      ))
+    }
+    shift_seconds <- sort(unique(shift_seconds))
+    for (shift in shift_seconds) {
+      # Listed shifts are plausible a priori (an hour, five hours, a day);
+      # any other shift needs a longer matching run (the whole aligned run,
+      # overlapping or not), because short identical runs recur by chance
+      # when glucose changes slowly. The reported nonoverlapping part still
+      # needs minimum_sequence_length readings.
+      required_length <- if (shift %in% listed_shift_seconds) {
+        minimum_sequence_length
+      } else {
+        any_shift_minimum_sequence_length
+      }
+      candidate_position <- match(timestamp_seconds + shift, timestamp_seconds)
       reference_position <- which(!is.na(candidate_position))
       if (!length(reference_position)) next
       candidate_position <- candidate_position[reference_position]
-      value_matches <- patient_data$.glucose[reference_position] ==
-        patient_data$.glucose[candidate_position]
+      value_matches <- glucose[reference_position] == glucose[candidate_position]
       reference_position <- reference_position[value_matches]
       candidate_position <- candidate_position[value_matches]
-      if (length(reference_position) < minimum_sequence_length) next
+      if (length(reference_position) < required_length) next
 
+      continues <- function(position) {
+        previous_next <- next_reading[position[-length(position)]]
+        !is.na(previous_next) & previous_next == position[-1L]
+      }
       run_id <- cumsum(c(
         TRUE,
-        diff(reference_position) != 1L |
-          diff(candidate_position) != 1L |
-          abs(diff(timestamp_seconds[reference_position]) -
-            expected_interval_seconds) > interval_tolerance_seconds |
-          abs(diff(timestamp_seconds[candidate_position]) -
-            expected_interval_seconds) > interval_tolerance_seconds
+        !(continues(reference_position) & continues(candidate_position))
       ))
       for (run in split(seq_along(reference_position), run_id)) {
-        if (length(run) < minimum_sequence_length) next
+        if (length(run) < required_length) next
         reference_run <- reference_position[run]
         candidate_run <- candidate_position[run]
         maximal_aligned_pair_count <- length(run)
@@ -553,6 +674,14 @@ detect_fixed_shift_sequences <- function(
           reference_run <- reference_run[nonoverlap_limit]
           candidate_run <- candidate_run[nonoverlap_limit]
         }
+        # A run made of censored codes (Low/High stored as 39/401) repeats
+        # whenever glucose stays beyond the device limit; it is not evidence
+        # of a repeated upload. Require enough uncensored matching readings.
+        if (sum(!(glucose[maximal_reference_run] %in% censored_values)) <
+            required_length) next
+        # A flat stretch repeats at every shift inside it (SIGNAL-002), so a
+        # matching run must vary.
+        if (length(unique(glucose[maximal_reference_run])) < minimum_distinct_values) next
         finding_index <- finding_index + 1L
         findings[[finding_index]] <- data.frame(
           rule_id = "DUP-004",
@@ -573,7 +702,7 @@ detect_fixed_shift_sequences <- function(
           maximal_candidate_end = patient_data$.timestamp[
             maximal_candidate_run[[length(maximal_candidate_run)]]
           ],
-          estimated_shift_minutes = shift_minutes,
+          estimated_shift_minutes = shift / 60,
           aligned_pair_count = length(reference_run),
           maximal_aligned_pair_count = maximal_aligned_pair_count,
           value_match_count = length(reference_run),
