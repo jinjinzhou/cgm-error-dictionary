@@ -76,6 +76,9 @@ profiles:
         primary_censor_mapping_mg_dl:
           low: 39
           high: 401
+        numeric_censor_codes_mg_dl:
+          low: 39
+          high: 401
     limitations:
       - Profile identity must match the actual device, labeling region, and export source.
       - Cadence and gap thresholds support audit interpretation; they do not define a universally valid clinical cleaning rule.
@@ -120,6 +123,9 @@ profiles:
           - high
           - hi
         primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+        numeric_censor_codes_mg_dl:
           low: 39
           high: 401
     limitations:
@@ -170,6 +176,9 @@ profiles:
         primary_censor_mapping_mg_dl:
           low: 39
           high: 401
+        numeric_censor_codes_mg_dl:
+          low: 39
+          high: 401
     limitations:
       - Qualification is limited to the AI-READI v3 distribution inspected by this project.
       - The distributed timestamp fields do not preserve every original device-clock semantic needed to adjudicate all clock conflicts.
@@ -214,6 +223,9 @@ profiles:
         primary_censor_mapping_mg_dl:
           low: 39
           high: 401
+        numeric_censor_codes_mg_dl:
+          low: 39
+          high: 401
     limitations:
       - Parameters come from device documentation, not from inspection of the device or its export software.
       - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
@@ -256,6 +268,9 @@ profiles:
           - high
           - hi
         primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+        numeric_censor_codes_mg_dl:
           low: 39
           high: 401
     limitations:
@@ -303,6 +318,9 @@ profiles:
         primary_censor_mapping_mg_dl:
           low: 39
           high: 401
+        numeric_censor_codes_mg_dl:
+          low: 39
+          high: 401
     limitations:
       - Parameters come from device documentation, not from inspection of the device or its export software.
       - Timestamp semantics still require a separate analyst declaration and are not inferred from this profile.
@@ -346,6 +364,9 @@ profiles:
           - high
           - hi
         primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+        numeric_censor_codes_mg_dl:
           low: 39
           high: 401
     limitations:
@@ -436,6 +457,9 @@ profiles:
           - high
           - hi
         primary_censor_mapping_mg_dl:
+          low: 39
+          high: 401
+        numeric_censor_codes_mg_dl:
           low: 39
           high: 401
     limitations:

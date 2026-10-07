@@ -131,11 +131,12 @@ entries:
   - rule_id: VALUE-003
     verification_status: workflow_smoke_test_passed
     repository_handlers: [run_cgm_quality_audit.R, reference_detectors.R]
-    evaluated_datasets: [deterministic_profile_audit_fixture, tool_audit_test_files]
+    evaluated_datasets: [deterministic_profile_audit_fixture, tool_audit_test_files, deterministic_numeric_censor_code_fixture]
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/reference_detectors_fixture_test.R
-    claim_boundary: Verifies that Low and High censor states are preserved and reported rather than coerced to missing, including tool-audit test files F12A and F12B. It does not recover the censored glucose value or establish a universal device mapping.
+      - ../tests/value003_numeric_codes_test.R
+    claim_boundary: Verifies that Low and High censor states are preserved and reported rather than coerced to missing, including tool-audit test files F12A and F12B. Where a device profile declares numeric_censor_codes_mg_dl (the Dexcom-family profiles, 39 and 401 mg/dL), numeric readings equal to those codes are classified the same way in both audit engines and the cleaning engine. It does not recover the censored glucose value or establish a universal device mapping.
 
   - rule_id: COMPLETE-001
     verification_status: workflow_smoke_test_passed

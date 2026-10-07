@@ -243,6 +243,12 @@ value005_test_status <- system2(
 )
 stopifnot(identical(value005_test_status, 0L))
 
+value003_numeric_codes_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "value003_numeric_codes_test.R")
+)
+stopifnot(identical(value003_numeric_codes_test_status, 0L))
+
 complete003_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "complete003_selective_missingness_test.R")

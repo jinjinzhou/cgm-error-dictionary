@@ -275,10 +275,10 @@ cgm |> filter(is.na(glucose_raw) | glucose_raw == "" |
                       synthetic="One injected unrecognized token recovered."),
     ),
     "VALUE-003": dict(
-        plain="The device said Low or High instead of a number. It is a censored reading, not a measurement of 39 or 401.",
+        plain="The device said Low or High instead of a number, or wrote its numeric code for Low or High (39 and 401 mg/dL in Dexcom exports). It is a censored reading, not a measurement of 39 or 401.",
         detector="""cgm |> mutate(
-  censor  = case_when(glucose_raw %in% c("Low", "LO")  ~ "low",
-                      glucose_raw %in% c("High", "HI") ~ "high"),
+  censor  = case_when(glucose_raw %in% c("Low", "LO", "39")   ~ "low",   # 39/401: only where the
+                      glucose_raw %in% c("High", "HI", "401") ~ "high"), # device writes numeric codes
   glucose = case_when(censor == "low"  ~ 39,
                       censor == "high" ~ 401,
                       TRUE ~ suppressWarnings(as.numeric(glucose_raw))))

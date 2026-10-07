@@ -135,6 +135,16 @@
             "low": {"type": "number"},
             "high": {"type": "number"}
           }
+        },
+        "numeric_censor_codes_mg_dl": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["low", "high"],
+          "properties": {
+            "low": {"type": "number"},
+            "high": {"type": "number"}
+          },
+          "description": "Numeric values the source writes in place of Low and High (mg/dL). When present, a reading equal to one of these values is classified as censored exactly like the Low or High token."
         }
       }
     }
