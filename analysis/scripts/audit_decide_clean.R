@@ -167,6 +167,10 @@ cleaning_run_directory <- cleaning_pointer$output_directory
 summary_out$cleaning_run_directory <- cleaning_run_directory
 
 # Step 4: verification re-audit of the cleaned layer.
+cleaned_path <- file.path(cleaning_run_directory, "observations_cleaned.parquet")
+# The cleaned layer holds system_time only when the input had a system clock
+# with values; map it exactly when it is there.
+cleaned_has_system_time <- "system_time" %in% names(arrow::open_dataset(cleaned_path)$schema)
 verification_profile <- list(
   project = paste0(dataset_profile$project, "_cleaned_verification"),
   input = list(
@@ -181,8 +185,7 @@ verification_profile <- list(
       glucose_original = "glucose_original",
       glucose_censor = "glucose_censor"
     ),
-    # The cleaned layer keeps the second clock when one was mapped.
-    if (!is.null(dataset_profile$columns$system_time)) list(system_time = "system_time")
+    if (cleaned_has_system_time) list(system_time = "system_time")
   ),
   time = c(
     list(
