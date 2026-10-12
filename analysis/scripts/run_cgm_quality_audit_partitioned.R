@@ -383,6 +383,8 @@ summary_rows <- rbindlist(lapply(selected_rule_ids, function(rule_id) {
   )
 }))
 
+label_rules_checked_outside_audit(summary_rows)
+
 set_result <- function(rule_id, status, reason, coverage = "full") {
   target_rule_id <- rule_id
   summary_rows[rule_id == target_rule_id, `:=`(

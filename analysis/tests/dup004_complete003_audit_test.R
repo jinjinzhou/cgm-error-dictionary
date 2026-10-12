@@ -11,6 +11,7 @@
 #      first reading of the copy.
 #   3. End to end, both engines (in_memory and partitioned_hash) report the
 #      same DUP-004 and COMPLETE-003 findings.
+#      Entries checked outside the audit say where, not "no handler".
 #   4. The human-review gate is unchanged: DUP-004 routes to human review,
 #      COMPLETE-003 is carried forward as an analysis review item, and with a
 #      named approval only the TIME-001 record is removed; no record flagged
@@ -188,6 +189,9 @@ for (engine in c("in_memory", "partitioned_hash")) {
     identical(summary[rule_id == "COMPLETE-003", result_status], "warning"),
     identical(summary[rule_id == "COMPLETE-003", execution_coverage], "partial"),
     summary[rule_id == "DUP-004", finding_count] == nrow(dup004$findings),
+    all(startsWith(summary[rule_id %in% names(CGM_RULES_CHECKED_OUTSIDE_AUDIT), status_reason],
+                   "Checked outside the audit")),
+    all(summary[rule_id %in% names(CGM_RULES_CHECKED_OUTSIDE_AUDIT), execution_coverage] == "not_executed"),
     !any(issues$action_applied)
   )
   engine_summaries[[engine]] <- summary[rule_id %in% rule_ids,

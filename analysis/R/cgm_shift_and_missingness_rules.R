@@ -215,3 +215,21 @@ cgm_shift_missingness_coverage <- function(rule_id, not_assessed = 0L) {
   if (rule_id == "COMPLETE-003") return("partial")
   if (not_assessed > 0) "partial" else "full"
 }
+
+# Entries that the audit reports as not executed because they are checked
+# elsewhere, not because code is missing. The audit names where, instead of
+# the generic "No handler is available".
+CGM_RULES_CHECKED_OUTSIDE_AUDIT <- list(
+  "ANALYSIS-001" = "Checked outside the audit: binning rules are compared across pipeline stages by analysis/scripts/validate_cgm_configuration.R; one audit run has no stages to compare.",
+  "ANALYSIS-002" = "Checked outside the audit: a resampled or interpolated dataset is compared with its raw readings by detect_interpolation_across_gaps() (analysis/R/cgm_interpolation_checks.R); the audit input has no interpolated values.",
+  "PROV-003" = "Checked outside the audit: run the same step twice and compare the two output folders with analysis/scripts/check_idempotence.R.",
+  "PRIVACY-001" = "Checked outside the audit: run analysis/scripts/preflight_release_privacy.R on the files to be shared, before they are released."
+)
+
+label_rules_checked_outside_audit <- function(summary_rows) {
+  for (id in intersect(names(CGM_RULES_CHECKED_OUTSIDE_AUDIT), summary_rows$rule_id)) {
+    summary_rows[rule_id == id & grepl("No handler is available", status_reason, fixed = TRUE),
+                 status_reason := CGM_RULES_CHECKED_OUTSIDE_AUDIT[[id]]]
+  }
+  invisible(summary_rows)
+}
