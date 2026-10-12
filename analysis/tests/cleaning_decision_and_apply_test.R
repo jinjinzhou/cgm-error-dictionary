@@ -75,8 +75,11 @@ make_dataset <- function(directory, dense_errors = FALSE) {
     data.table(
       person_key = participants[[index]],
       reading_time_utc = slot_text,
+      # Noise keeps the trace from repeating exactly: a pure sine repeats
+      # with a fixed shift, which DUP-004 rightly flags for review.
       glucose_value = as.character(round(
-        130 + index * 4 + 30 * sin(seq_along(slots) / 7)
+        130 + index * 4 + 30 * sin(seq_along(slots) / 7) +
+          stats::rnorm(length(slots), 0, 3)
       )),
       glucose_original = NA_character_,
       glucose_censor = "none"
