@@ -10,6 +10,9 @@ the whole audit on a Parquet file.
 Open `docs/error_dictionary/cgm_error_dictionary.html` in a browser to read the
 dictionary.
 
+`docs/ARCHITECTURE.md` shows how the parts of the repository fit together and
+what each file is for.
+
 ## No data in this repository
 
 This repository holds the dictionary, code, and synthetic test data only.
