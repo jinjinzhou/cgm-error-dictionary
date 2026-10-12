@@ -119,6 +119,14 @@ names the test for each rule and states the limits of what it shows.
 
 ## Running the checks
 
+These checks test the code, not your data. Each test runs part of the
+program on small synthetic files whose answers are known in advance and
+fails if the program gives a different answer. Run all of them after any
+change to the code or the configuration, and before opening a pull request;
+do not merge while any test prints `FAILED`. To audit a dataset you do not
+need them: `examples/synthetic_setup/run_all.R` confirms that an installation
+works (see `docs/RUN_ON_YOUR_DATA.md`).
+
 ```bash
 for t in analysis/tests/*.R; do Rscript "$t" || echo "FAILED: $t"; done
 Rscript analysis/scripts/validate_cgm_configuration.R
