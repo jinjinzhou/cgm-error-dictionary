@@ -63,9 +63,8 @@ are kept from earlier versions: `analysis/scripts/audit_checklist_schema.R`
 `analysis/R/cgm_hypoglycemia_event_analysis.R` with
 `hypoglycemia_event_analysis_test.R`, and
 `analysis/config/adjudication_protocol.yaml` with its test.
-`examples/synthetic_setup/02_generate_profile_from_intake.R` is an older copy
-of `generate_profile_from_intake.R` that `run_all.R` still uses; use the
-`analysis/scripts` version for your own data.
+`examples/synthetic_setup/02_generate_profile_from_intake.R` only runs
+`analysis/scripts/generate_profile_from_intake.R` on the example's intake.
 
 ## No data in this repository
 
