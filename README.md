@@ -10,8 +10,58 @@ the whole audit on a Parquet file.
 Open `docs/error_dictionary/cgm_error_dictionary.html` in a browser to read the
 dictionary.
 
-`docs/ARCHITECTURE.md` shows how the parts of the repository fit together and
-what each file is for.
+## How the repository fits together
+
+Three parts: **the dictionary** (what can go wrong in CGM data), **the
+pipeline** (code that checks a dataset against the dictionary and, with a
+named approval, cleans a copy), and **the evidence** (tests, examples, and the
+scripts behind the paper).
+
+```text
+ analysis/config/          the rules: the dictionary (cgm_quality_checklist.yaml),
+   (YAML)                   the cleaning policy, device profiles, settings
+        │ read by
+        ▼
+ analysis/scripts/         programs you run ──uses──► analysis/R/  (function libraries)
+        │
+        │  1 INTAKE    generate_profile_from_intake.R   intake answers -> dataset profile
+        │  2 AUDIT     audit_cgm.R                      checks all 34 entries; never changes data
+        │  3 DECIDE    decide_cleaning_action.R         what may be cleaned; writes the review packet
+        │  4 APPROVE   a person adds --approved-by "Name"
+        │  5 CLEAN     run_cgm_cleaning.R               a cleaned copy and a per-record log
+        │  6 RE-AUDIT  audit_cgm.R on the cleaned copy
+        │  audit_decide_clean.R runs steps 2 to 6 with a gate between each
+        ▼
+ your project folder,      results/: reports, review packet, cleaned copy
+   outside the repository   (your data is never changed)
+
+ analysis/tests/ and examples/   prove the above agree; docs/error_dictionary/ is
+                                 the dictionary as a web page, built from config/
+```
+
+Only eight entries can change data, and only after a named approval: six
+remove records (TIME-001, VALUE-002, DUP-001, VALUE-001, VALUE-004, ID-001)
+and two standardize values (FILE-003, VALUE-003). Every other entry is
+reported, never applied.
+
+| You want to | Run | Read first |
+|---|---|---|
+| Check and clean your own data | `generate_profile_from_intake.R`, then `audit_decide_clean.R` | `docs/RUN_ON_YOUR_DATA.md` |
+| Only check, never clean | `audit_cgm.R` | the same guide, step 4 |
+| Check that a rerun gives the same result | `check_idempotence.R` | the same guide, step 6 |
+| Check files before sharing them | `preflight_release_privacy.R` | the same guide, step 7 |
+| See the whole pipeline on synthetic data, checked against the paper | `examples/paper_demo/run_paper_demo.R` | `examples/paper_demo/README.md` |
+| Read the dictionary | open `docs/error_dictionary/cgm_error_dictionary.html` | |
+| Know what a file does | | `analysis/scripts/README.md`, `analysis/R/README.md` |
+
+Files are named by what they do, not by step, and follow a common layout for
+R projects: functions in `R/`, programs in `scripts/`, settings in `config/`,
+tests in `tests/`. A few files serve neither the pipeline nor the paper and
+are kept from earlier versions: `analysis/scripts/audit_checklist_schema.R`,
+`analysis/R/cgm_hypoglycemia_event_analysis.R` with its two tests,
+`analysis/config/adjudication_protocol.yaml` with its test, and
+`examples/synthetic_setup/02_generate_profile_from_intake.R` (an older copy
+of `generate_profile_from_intake.R`).
 
 ## No data in this repository
 
