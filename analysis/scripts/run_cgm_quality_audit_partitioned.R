@@ -22,6 +22,9 @@ analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 source(file.path(analysis_root, "R", "cgm_workflow.R"))
 source(file.path(analysis_root, "R", "cgm_device_profiles.R"))
 source(file.path(analysis_root, "R", "cgm_sequence_rules.R"))
+source(file.path(analysis_root, "R", "cgm_quality_handlers.R"))
+source(file.path(analysis_root, "R", "cgm_selective_missingness.R"))
+source(file.path(analysis_root, "R", "cgm_shift_and_missingness_rules.R"))
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (!length(arguments)) {
@@ -1059,6 +1062,13 @@ sequence_rule_ids_selected <- intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids
 # The two-clock rules count as executed when any bucket has a second clock.
 sequence_any_system_clock <- FALSE
 sequence_value005_not_assessed <- 0
+# DUP-004 runs per bucket; COMPLETE-003 sums per-bucket stratum counts and
+# is evaluated once after the last bucket.
+dup004_selected <- "DUP-004" %in% selected_rule_ids
+complete003_selected <- "COMPLETE-003" %in% selected_rule_ids
+dup004_not_assessed <- 0
+complete003_count_tables <- list()
+complete003_not_assessed <- 0
 
 message(
   "Processing ", length(active_bucket_ids),
@@ -1199,6 +1209,42 @@ for (bucket_position in seq_along(active_bucket_ids)) {
         corrected_value = rule_findings$corrected_value,
         affected_record_count = rule_findings$group_records
       )
+    }
+  }
+  if (dup004_selected || complete003_selected) {
+    bucket_analysis_records <- if (length(sequence_rule_ids_selected)) {
+      sequence_result$analysis_records
+    } else {
+      detect_cgm_sequence_rules(
+        staged[, .(
+          patient_id, timestamp, system_time,
+          glucose = fifelse(invalid_glucose, NA_real_, glucose_value),
+          source_order = source_file_ordinal * 1e10 + source_row_number,
+          source_file_ordinal, source_row_number
+        )],
+        sequence_parameters,
+        id_columns = c("source_file_ordinal", "source_row_number")
+      )$analysis_records
+    }
+    if (dup004_selected) {
+      dup004 <- detect_dup004_audit(
+        bucket_analysis_records, rule_by_id,
+        c("source_file_ordinal", "source_row_number")
+      )
+      dup004_not_assessed <- dup004_not_assessed + dup004$not_assessed
+      write_issues(
+        "DUP-004",
+        dup004$findings,
+        CGM_SHIFT_MISSINGNESS_REASONS[["DUP-004"]],
+        scope = "participant_session",
+        original_value = dup004$findings$original_value,
+        affected_record_count = dup004$findings$group_records
+      )
+    }
+    if (complete003_selected) {
+      bucket_counts <- complete003_stratum_counts(bucket_analysis_records, config)
+      complete003_count_tables[[length(complete003_count_tables) + 1L]] <- bucket_counts$counts
+      complete003_not_assessed <- complete003_not_assessed + bucket_counts$not_assessed
     }
   }
 
@@ -1401,6 +1447,21 @@ for (bucket_position in seq_along(active_bucket_ids)) {
   }
 }
 
+if (complete003_selected) {
+  complete003 <- complete003_findings_from_counts(
+    data.table::rbindlist(complete003_count_tables, use.names = TRUE),
+    config
+  )
+  write_issues(
+    "COMPLETE-003",
+    complete003$findings,
+    CGM_SHIFT_MISSINGNESS_REASONS[["COMPLETE-003"]],
+    scope = "participant_or_dataset",
+    original_value = complete003$findings$original_value,
+    affected_record_count = complete003$findings$group_records
+  )
+}
+
 if (is.null(interval_writer)) {
   empty_interval <- data.table(
     patient_id = character(),
@@ -1468,6 +1529,25 @@ for (sequence_rule_id in sequence_rule_ids_selected) {
       coverage = "not_executed"
     )
   }
+}
+
+if (dup004_selected) {
+  set_result(
+    "DUP-004",
+    result_for_findings("DUP-004"),
+    cgm_shift_missingness_status_text("DUP-004", finding_counts[["DUP-004"]] > 0, dup004_not_assessed),
+    coverage = cgm_shift_missingness_coverage("DUP-004", dup004_not_assessed)
+  )
+}
+if (complete003_selected) {
+  set_result(
+    "COMPLETE-003",
+    if (finding_counts[["COMPLETE-003"]] > 0) "warning" else "passed",
+    cgm_shift_missingness_status_text(
+      "COMPLETE-003", finding_counts[["COMPLETE-003"]] > 0, complete003_not_assessed
+    ),
+    coverage = cgm_shift_missingness_coverage("COMPLETE-003")
+  )
 }
 
 set_result(

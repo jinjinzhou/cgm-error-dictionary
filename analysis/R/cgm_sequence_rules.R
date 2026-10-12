@@ -263,7 +263,10 @@ detect_cgm_sequence_rules <- function(records, parameters, id_columns) {
       "BIN-001" = TRUE,
       "VALUE-005" = TRUE
     ),
-    value005_participants_not_assessed = length(tied_patients)
+    value005_participants_not_assessed = length(tied_patients),
+    # The records the later checks use (DUP-004, COMPLETE-003; see
+    # cgm_shift_and_missingness_rules.R), in participant and time order.
+    analysis_records = r[, c("patient_id", "t", "glucose", "source_order", id_columns), with = FALSE]
   )
 }
 

@@ -14,6 +14,9 @@ analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 source(file.path(analysis_root, "R", "cgm_workflow.R"))
 source(file.path(analysis_root, "R", "cgm_device_profiles.R"))
 source(file.path(analysis_root, "R", "cgm_sequence_rules.R"))
+source(file.path(analysis_root, "R", "cgm_quality_handlers.R"))
+source(file.path(analysis_root, "R", "cgm_selective_missingness.R"))
+source(file.path(analysis_root, "R", "cgm_shift_and_missingness_rules.R"))
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (!length(arguments)) {
@@ -863,6 +866,48 @@ for (sequence_rule_id in intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)) {
       sequence_rule_id, rule_executed,
       sequence_result$value005_participants_not_assessed
     )
+  )
+}
+
+# DUP-004 and COMPLETE-003, on the records the sequence rules left in place.
+# Detection only: DUP-004 routes to human review, COMPLETE-003 is carried
+# forward as an analysis review item.
+analysis_records <- sequence_result$analysis_records
+if ("DUP-004" %in% selected_rule_ids) {
+  dup004 <- detect_dup004_audit(analysis_records, rule_by_id, "source_record_index")
+  add_issues(
+    "DUP-004",
+    dup004$findings,
+    CGM_SHIFT_MISSINGNESS_REASONS[["DUP-004"]],
+    scope = "participant_session",
+    original_value = dup004$findings$original_value,
+    affected_record_count = dup004$findings$group_records
+  )
+  set_result(
+    "DUP-004",
+    result_for_findings("DUP-004", nrow(dup004$findings) > 0),
+    cgm_shift_missingness_status_text("DUP-004", nrow(dup004$findings) > 0, dup004$not_assessed),
+    coverage = cgm_shift_missingness_coverage("DUP-004", dup004$not_assessed)
+  )
+}
+if ("COMPLETE-003" %in% selected_rule_ids) {
+  complete003_counts <- complete003_stratum_counts(analysis_records, config)
+  complete003 <- complete003_findings_from_counts(complete003_counts$counts, config)
+  add_issues(
+    "COMPLETE-003",
+    complete003$findings,
+    CGM_SHIFT_MISSINGNESS_REASONS[["COMPLETE-003"]],
+    scope = "participant_or_dataset",
+    original_value = complete003$findings$original_value,
+    affected_record_count = complete003$findings$group_records
+  )
+  set_result(
+    "COMPLETE-003",
+    if (nrow(complete003$findings)) "warning" else "passed",
+    cgm_shift_missingness_status_text(
+      "COMPLETE-003", nrow(complete003$findings) > 0, complete003_counts$not_assessed
+    ),
+    coverage = cgm_shift_missingness_coverage("COMPLETE-003")
   )
 }
 

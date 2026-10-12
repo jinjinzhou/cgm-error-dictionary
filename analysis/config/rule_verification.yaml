@@ -160,11 +160,12 @@ entries:
 
   - rule_id: COMPLETE-003
     verification_status: workflow_smoke_test_passed
-    repository_handlers: [build_complete003_gap_transitions, summarise_complete003_gap_risk, run_complete003_selective_missingness_data_frame]
-    evaluated_datasets: [deterministic_COMPLETE003_selective_missingness_fixture]
+    repository_handlers: [build_complete003_gap_transitions, summarise_complete003_gap_risk, run_complete003_selective_missingness_data_frame, complete003_stratum_counts, complete003_findings_from_counts]
+    evaluated_datasets: [deterministic_COMPLETE003_selective_missingness_fixture, deterministic_dup004_complete003_audit_fixture]
     evidence_paths:
       - ../tests/complete003_selective_missingness_test.R
-    claim_boundary: Verifies the declared transition-level estimand, canonical five-minute gap mechanics, terminal right-censoring, and censor-state and masked-sensor stratification on deterministic fixtures. It does not establish causal missingness, glucose values during gaps, or a preferred correction.
+      - ../tests/dup004_complete003_audit_test.R
+    claim_boundary: Verifies the declared transition-level estimand, canonical five-minute gap mechanics, terminal right-censoring, and censor-state and masked-sensor stratification on deterministic fixtures. Both audit runners report the glucose-range, UTC-hour, UTC-period and rate-of-change strata (coverage partial; censor state, device and source time zone are compared only by the standalone handler), with the same result whether evaluated at once or summed over participant buckets. It does not establish causal missingness, glucose values during gaps, or a preferred correction.
 
   - rule_id: ANALYSIS-003
     verification_status: partially_evaluated
