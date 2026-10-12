@@ -20,7 +20,8 @@ between each. The other files are its steps, for running one at a time.
 | 4 | (none) | A person approves by adding `--approved-by "Name"` |
 | 5 | `run_cgm_cleaning.R` | Writes a cleaned copy and a per-record log, under the approved plan only |
 | 2 to 6 | **`audit_decide_clean.R`** | **The main program** |
-| release | `preflight_release_privacy.R` | Scans files for identifying content before they are shared |
+| after a rerun | `check_idempotence.R` | Compares two output folders of the same step; identical apart from run ids and times means the run is reproducible (PROV-003; added by pull request #7) |
+| release | `preflight_release_privacy.R` | Scans files for identifying content before they are shared (PRIVACY-001) |
 
 ## 2. Keep the dictionary and its settings consistent
 
