@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
-# Deterministic intake-to-profile generator (general version of the synthetic
-# example's 02_generate_profile_from_intake.R).
+# Deterministic intake-to-profile generator. The synthetic example's
+# 02_generate_profile_from_intake.R runs this script on its own intake.
 #
 # Reads a plain-language analyst intake CSV plus PARQUET FOOTERS ONLY —
 # column names, arrow types, and row counts. No glucose values and no

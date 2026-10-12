@@ -77,7 +77,8 @@ cat(paste(
 ))
 ```
 
-R generated this file using `02_generate_profile_from_intake.R`. A future
+R generated this file using `analysis/scripts/generate_profile_from_intake.R`,
+which `02_generate_profile_from_intake.R` runs on this folder's intake. A future
 interactive form or agent can collect the same answers and call the same
 deterministic generator.
 

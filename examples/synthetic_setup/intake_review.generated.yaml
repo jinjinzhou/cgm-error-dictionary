@@ -4,6 +4,10 @@ participant_identifiers_read: no
 inventory_method: Parquet footers and schema only
 analyst_confirmed:
   project_name: synthetic_cgm_training
+  input_path_answer: data/synthetic_cgm.parquet
+  input_path_resolved: examples/synthetic_setup/data/synthetic_cgm.parquet
+  output_directory_answer: results
+  output_directory_resolved: examples/synthetic_setup/results
   column_mappings:
     patient_id: person_key
     timestamp: reading_time_utc
@@ -32,5 +36,7 @@ automatically_selected:
   device_profile_id: dexcom_g6_aireadi_v3
   mode: audit_only
 generated_profile: dataset_profile.generated.yaml
+next_step: 'After confirming the mappings and semantics above, run this from the project
+  folder: Rscript analysis/scripts/audit_decide_clean.R ''examples/synthetic_setup/dataset_profile.generated.yaml'''
 review_warning: Automatic schema checks confirm that columns exist; they do not confirm
   that the analyst assigned the correct meaning to each column.
