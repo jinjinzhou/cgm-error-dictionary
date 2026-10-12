@@ -109,7 +109,10 @@ limits. Every other entry is reported, never applied.
 | `cgm_clinical_metrics.R` | `cgm_workflow.R` | Metric definitions |
 | `project_paths.R` | step 1 | Portable paths in generated files |
 | `privacy_release_preflight.R` | release check | The privacy scan |
-| `cgm_quality_handlers.R`, `cgm_time_semantics.R`, `cgm_patient_sensitivity.R`, `cgm_selective_missingness.R`, `dup004_benchmark.R` | tests and validation only | Detectors for DUP-004, TIME-002/003, VALUE-005, COMPLETE-003, and others. The audit engines do not call them, which is why these entries are "implemented" but reported by the audit as not checked. Open pull request #4 adds TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, and VALUE-005 to both engines (`cgm_sequence_rules.R`) |
+| `cgm_sequence_rules.R`, `cgm_shift_and_missingness_rules.R` | audit engines | TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, VALUE-005 (pull request #4), and DUP-004 and COMPLETE-003 (their pull request), run in both engines and routed to review. The second file also names where ANALYSIS-001, ANALYSIS-002, PROV-003 and PRIVACY-001 are checked |
+| `cgm_quality_handlers.R`, `cgm_selective_missingness.R` | audit engines, tests | The tested DUP-004 and COMPLETE-003 detectors the engines call |
+| `cgm_time_semantics.R`, `cgm_patient_sensitivity.R`, `dup004_benchmark.R` | tests, benchmarks | TIME-002 transmitter-clock comparison and VALUE-005 / DUP-004 benchmarks; the audit engines do not call them |
+| `cgm_interpolation_checks.R`, `cgm_idempotence.R` | outside the audit | ANALYSIS-002 on a resampled dataset; PROV-003 by comparing two runs (`check_idempotence.R`) |
 | `cgm_hypoglycemia_event_analysis.R` | its own test only | Hypoglycemia event definitions; not used by the pipeline or the paper |
 
 ### The evidence
@@ -144,8 +147,10 @@ convention does not show is the order in which a user runs the programs.
   repository's own validation scripts.
 - **Two runners exist for every engine.** Each step has a short script in
   `analysis/scripts/` and its logic in `analysis/R/`.
-- **Some detectors live outside the audit.** Several entries have tested code in
-  `analysis/R/` that the audit engines do not call yet.
+- **Some checks live outside the audit.** Four entries are about pipeline stages,
+  reruns, derived data or releases rather than one dataset, so they have their own
+  tools (see `docs/RUN_ON_YOUR_DATA.md`, step 6); TIME-002's transmitter-clock
+  comparison has tested code the engines do not call yet.
 - **Some files serve nothing in the pipeline, the paper, or the demo:**
   `audit_checklist_schema.R` (no script, test, or document calls it; the schema
   checks in `validate_config_schemas.py` cover the same ground),
