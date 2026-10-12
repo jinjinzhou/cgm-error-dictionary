@@ -84,7 +84,8 @@ entries:
     evidence_paths:
       - ../tests/partitioned_audit_test.R
       - ../tests/partitioned_audit_scale_validation.R
-    claim_boundary: Verifies exact-signature detection, including global cross-file recovery in the partitioned engine. It does not detect near-duplicates or establish clinical validity.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies exact-signature detection, including global cross-file recovery in the partitioned engine, and that a mapped system clock is part of the signature (same display time and glucose with a different system time is not a copy) in both engines and in cleaning. It does not compare source lineage, detect near-duplicates or establish clinical validity.
 
   - rule_id: VALUE-001
     verification_status: workflow_smoke_test_passed
@@ -93,7 +94,8 @@ entries:
     evidence_paths:
       - ../tests/partitioned_audit_test.R
       - ../tests/partitioned_audit_scale_validation.R
-    claim_boundary: Verifies exact same-time conflict detection, including global cross-file recovery in the partitioned engine. It does not identify the physiologically correct value.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies exact same-time conflict detection, including global cross-file recovery in the partitioned engine, and that a mapped system clock is part of the key (different system times are not one conflict group) in both engines and in cleaning. It does not identify the physiologically correct value.
 
   - rule_id: VALUE-002
     verification_status: workflow_smoke_test_passed
@@ -245,7 +247,8 @@ entries:
     evaluated_datasets: [deterministic_priority_rule_fixture]
     evidence_paths:
       - ../tests/priority_rule_handlers_test.R
-    claim_boundary: Verifies mechanism-neutral detection when one patient/display-time bin maps to multiple system-time bins, including positive, negative, missing-time, and input-immutability checks. It does not identify the correct timestamp or apply an exclusion.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies mechanism-neutral detection when one patient/display-time bin maps to multiple system-time bins, including positive, negative, missing-time, and input-immutability checks, and that it still runs when the second clock is declared unable to anchor bins (time.system_time_anchors_bins false). It does not identify the correct timestamp or apply an exclusion.
 
   - rule_id: DUP-003
     verification_status: workflow_smoke_test_passed
@@ -253,7 +256,8 @@ entries:
     evaluated_datasets: [deterministic_priority_rule_fixture]
     evidence_paths:
       - ../tests/priority_rule_handlers_test.R
-    claim_boundary: Verifies mechanism-neutral reverse-mapping detection when one patient/system-time bin maps to multiple display-time bins, including positive, negative, missing-time, and input-immutability checks. It does not identify the correct timestamp or apply an exclusion.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies mechanism-neutral reverse-mapping detection when one patient/system-time bin maps to multiple display-time bins, including positive, negative, missing-time, and input-immutability checks, and that it is not run when the second clock is declared unable to anchor bins (time.system_time_anchors_bins false). It does not identify the correct timestamp or apply an exclusion.
 
   - rule_id: DUP-004
     verification_status: controlled_benchmark_passed

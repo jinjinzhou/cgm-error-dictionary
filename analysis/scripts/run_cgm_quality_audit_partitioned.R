@@ -1058,11 +1058,15 @@ sequence_bounds_apply <- unit_supported &&
 sequence_parameters <- cgm_sequence_rule_parameters(
   rule_by_id,
   analytical_min = if (sequence_bounds_apply) device_glucose$analytical_min_mg_dl else NA_real_,
-  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_
+  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_,
+  system_time_anchors_bins = dataset_profile$time$system_time_anchors_bins %||% TRUE
 )
 sequence_rule_ids_selected <- intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)
 # The two-clock rules count as executed when any bucket has a second clock.
 sequence_any_system_clock <- FALSE
+sequence_any_dup003 <- FALSE
+# DUP-001 and VALUE-001 compare both clocks when any bucket has a system time.
+any_system_clock <- FALSE
 sequence_value005_not_assessed <- 0
 # DUP-004 runs per bucket; COMPLETE-003 sums per-bucket stratum counts and
 # is evaluated once after the last bucket.
@@ -1122,10 +1126,14 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       is.finite(staged$glucose_value)
   )]
   if (nrow(valid_for_keys)) {
+    # Keys follow the dictionary: participant, display time and system time
+    # (NA on every row when only one clock is mapped).
+    any_system_clock <- any_system_clock || any(!is.na(valid_for_keys$system_time))
     setorder(
       valid_for_keys,
       patient_id,
       timestamp,
+      system_time,
       glucose_value,
       source_file_ordinal,
       source_row_number
@@ -1135,7 +1143,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       source_file_ordinal = first(source_file_ordinal),
       source_row_number = first(source_row_number),
       original_value = as.character(first(glucose_value))
-    ), by = .(patient_id, timestamp, glucose_value)][group_records > 1]
+    ), by = .(patient_id, timestamp, system_time, glucose_value)][group_records > 1]
     write_issues(
       "DUP-001",
       exact_duplicate_groups,
@@ -1151,6 +1159,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       valid_for_keys,
       patient_id,
       timestamp,
+      system_time,
       source_file_ordinal,
       source_row_number
     )
@@ -1161,7 +1170,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       maximum_glucose = max(glucose_value),
       source_file_ordinal = first(source_file_ordinal),
       source_row_number = first(source_row_number)
-    ), by = .(patient_id, timestamp)][distinct_glucose > 1]
+    ), by = .(patient_id, timestamp, system_time)][distinct_glucose > 1]
     if (nrow(conflict_groups)) {
       conflict_groups[, original_value := paste0(
         minimum_glucose,
@@ -1198,6 +1207,8 @@ for (bucket_position in seq_along(active_bucket_ids)) {
     )
     sequence_any_system_clock <- sequence_any_system_clock ||
       sequence_result$executed[["DUP-002"]]
+    sequence_any_dup003 <- sequence_any_dup003 ||
+      sequence_result$executed[["DUP-003"]]
     sequence_value005_not_assessed <- sequence_value005_not_assessed +
       sequence_result$value005_participants_not_assessed
     for (sequence_rule_id in sequence_rule_ids_selected) {
@@ -1509,8 +1520,8 @@ if (is.null(issue_writer)) {
 for (sequence_rule_id in sequence_rule_ids_selected) {
   rule_executed <- switch(
     sequence_rule_id,
-    "DUP-002" = ,
-    "DUP-003" = sequence_any_system_clock,
+    "DUP-002" = sequence_any_system_clock,
+    "DUP-003" = sequence_any_dup003,
     TRUE
   )
   if (rule_executed) {
@@ -1529,7 +1540,10 @@ for (sequence_rule_id in sequence_rule_ids_selected) {
     set_result(
       sequence_rule_id,
       "skipped",
-      cgm_sequence_rule_status_text(sequence_rule_id, FALSE, FALSE),
+      cgm_sequence_rule_status_text(
+        sequence_rule_id, FALSE, FALSE,
+        system_clock_mapped = sequence_any_system_clock
+      ),
       coverage = "not_executed"
     )
   }
@@ -1612,22 +1626,29 @@ set_result(
 set_result(
   "DUP-001",
   result_for_findings("DUP-001"),
-  if (finding_counts[["DUP-001"]]) {
-    "Exact duplicate canonical patient-time-glucose groups were detected across all input files; dual-clock equality was unavailable."
-  } else {
-    "No exact duplicate canonical patient-time-glucose groups were detected across all input files; dual-clock equality was unavailable."
-  },
+  paste0(
+    if (finding_counts[["DUP-001"]]) {
+      "Exact duplicate canonical patient-time-glucose groups were detected across all input files; "
+    } else {
+      "No exact duplicate canonical patient-time-glucose groups were detected across all input files; "
+    },
+    if (any_system_clock) "display time and system time were both compared" else "only one clock is mapped, so the system clock was not compared",
+    "; source lineage was not compared."
+  ),
   coverage = "partial"
 )
 set_result(
   "VALUE-001",
   result_for_findings("VALUE-001"),
-  if (finding_counts[["VALUE-001"]]) {
-    "Canonical same-timestamp glucose conflicts were detected across all input files; dual-clock grouping was unavailable."
-  } else {
-    "No canonical same-timestamp glucose conflicts were detected across all input files; dual-clock grouping was unavailable."
-  },
-  coverage = "partial"
+  paste0(
+    if (finding_counts[["VALUE-001"]]) {
+      "Canonical same-timestamp glucose conflicts were detected across all input files; "
+    } else {
+      "No canonical same-timestamp glucose conflicts were detected across all input files; "
+    },
+    if (any_system_clock) "display time and system time were both compared." else "only one clock is mapped, so the system clock was not compared."
+  ),
+  coverage = if (any_system_clock) "full" else "partial"
 )
 if (device_rule_enabled(device_profile, "VALUE-003")) {
   set_result(

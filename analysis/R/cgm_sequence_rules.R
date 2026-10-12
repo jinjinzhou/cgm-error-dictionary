@@ -10,8 +10,8 @@
 # which produced the manuscript's public-dataset counts (VHA order: exact
 # copies, same-time conflicts, two-clock conflicts and out-of-range values are
 # set aside before TIME-004, BIN-001 and VALUE-005 are evaluated). Exact copies
-# and same-time conflicts use the audit runners' own keys (participant and
-# canonical timestamp) so these findings line up with DUP-001 and VALUE-001.
+# and same-time conflicts use the same keys as DUP-001 and VALUE-001 in the
+# audit runners: participant, display time and, when mapped, system time.
 #
 # Detection only. Nothing here changes, drops or reorders a record: every
 # finding is written to the audit and, because none of these rules is in the
@@ -25,7 +25,8 @@ CGM_SEQUENCE_RULE_IDS <- c(
 # analytical bounds for the out-of-range exclusion that precedes the
 # sequence checks.
 cgm_sequence_rule_parameters <- function(rule_by_id, analytical_min = NA_real_,
-                                         analytical_max = NA_real_) {
+                                         analytical_max = NA_real_,
+                                         system_time_anchors_bins = TRUE) {
   parameter <- function(rule_id, name, default) {
     value <- rule_by_id[[rule_id]]$parameters[[name]]
     if (is.null(value)) default else value
@@ -47,7 +48,11 @@ cgm_sequence_rule_parameters <- function(rule_by_id, analytical_min = NA_real_,
     valid_neighbor_min = as.numeric(value005$valid_neighbor_min_mg_dl %||% min(boundary)),
     valid_neighbor_max = as.numeric(value005$valid_neighbor_max_mg_dl %||% max(boundary)),
     analytical_min = as.numeric(analytical_min),
-    analytical_max = as.numeric(analytical_max)
+    analytical_max = as.numeric(analytical_max),
+    # FALSE when the second clock cannot group readings into bins, for
+    # example a transmitter counter that restarts (time.system_time_anchors_bins
+    # in the dataset profile). DUP-002 still runs; DUP-003 is not run.
+    system_time_anchors_bins = !identical(system_time_anchors_bins, FALSE)
   )
 }
 
@@ -71,6 +76,7 @@ format_sequence_time <- function(seconds) {
 detect_cgm_sequence_rules <- function(records, parameters, id_columns) {
   d <- data.table::copy(data.table::as.data.table(records))
   has_system <- "system_time" %in% names(d) && any(!is.na(d$system_time))
+  system_anchor <- has_system && !identical(parameters$system_time_anchors_bins, FALSE)
   d[, t := as.numeric(timestamp)]
   d[, s := if (has_system) as.numeric(system_time) else NA_real_]
   d[, usable := !is.na(t) & is.finite(glucose)]
@@ -126,12 +132,14 @@ detect_cgm_sequence_rules <- function(records, parameters, id_columns) {
     original = paste0("previous row ", format_sequence_time(back$previous_t))
   )
 
-  # Exact copies and same-time conflicts, keyed as DUP-001 and VALUE-001 are.
+  # Exact copies and same-time conflicts, keyed as DUP-001 and VALUE-001 are:
+  # participant, display time and system time (all NA when only one clock is
+  # mapped, which leaves the key at participant and display time).
   usable_rows <- which(d$usable)
   d[, copy := FALSE]
-  d[usable_rows, copy := duplicated(d[usable_rows, .(patient_id, t, glucose)])]
+  d[usable_rows, copy := duplicated(d[usable_rows, .(patient_id, t, s, glucose)])]
   d[, conflict := FALSE]
-  d[usable_rows, conflict := flag_groups_with_several(usable_rows, c("patient_id", "t"), "glucose")]
+  d[usable_rows, conflict := flag_groups_with_several(usable_rows, c("patient_id", "t", "s"), "glucose")]
 
   # DUP-002 / DUP-003: two clocks that disagree at the level of bins.
   d[, clash_display := FALSE]
@@ -142,7 +150,9 @@ detect_cgm_sequence_rules <- function(records, parameters, id_columns) {
     d[, system_bin := floor(s / clock_step)]
     both <- which(d$usable & !is.na(d$s))
     d[both, clash_display := flag_groups_with_several(both, c("patient_id", "display_bin"), "system_bin")]
-    d[both, clash_system := flag_groups_with_several(both, c("patient_id", "system_bin"), "display_bin")]
+    if (system_anchor) {
+      d[both, clash_system := flag_groups_with_several(both, c("patient_id", "system_bin"), "display_bin")]
+    }
     group_finding <- function(flag, group_by, span_of, label) {
       g <- d[get(flag) == TRUE]
       if (!nrow(g)) return(empty())
@@ -161,7 +171,9 @@ detect_cgm_sequence_rules <- function(records, parameters, id_columns) {
       )
     }
     findings[["DUP-002"]] <- group_finding("clash_display", "display_bin", "s", "system-time")
-    findings[["DUP-003"]] <- group_finding("clash_system", "system_bin", "t", "display-time")
+    findings[["DUP-003"]] <- if (system_anchor) {
+      group_finding("clash_system", "system_bin", "t", "display-time")
+    } else empty()
   } else {
     findings[["DUP-002"]] <- empty()
     findings[["DUP-003"]] <- empty()
@@ -258,7 +270,7 @@ detect_cgm_sequence_rules <- function(records, parameters, id_columns) {
     executed = c(
       "TIME-003" = TRUE,
       "DUP-002" = has_system,
-      "DUP-003" = has_system,
+      "DUP-003" = system_anchor,
       "TIME-004" = TRUE,
       "BIN-001" = TRUE,
       "VALUE-005" = TRUE
@@ -291,8 +303,12 @@ cgm_sequence_rule_scope <- function(rule_id) {
 }
 
 cgm_sequence_rule_status_text <- function(rule_id, found, executed,
-                                          value005_not_assessed = 0) {
+                                          value005_not_assessed = 0,
+                                          system_clock_mapped = FALSE) {
   if (!executed) {
+    if (rule_id == "DUP-003" && isTRUE(system_clock_mapped)) {
+      return("The second clock is declared unable to group readings into bins (time.system_time_anchors_bins: false), so this check was not run; DUP-002 used it.")
+    }
     return(switch(
       rule_id,
       "DUP-002" = ,

@@ -673,10 +673,17 @@ valid_for_keys <- audit[
   !invalid_patient & !invalid_timestamp & !invalid_glucose &
     is.finite(glucose_mg_dl)
 ]
+# DUP-001 and VALUE-001 compare both clocks, as the dictionary defines them.
+# Without a mapped system clock, system_time is NA on every row and the key
+# reduces to participant and display time.
+two_clocks <- any(!is.na(audit$system_time))
+clock_note <- if (two_clocks) {
+  "display time and system time were both compared"
+} else "only one clock is mapped, so the system clock was not compared"
 exact_duplicate_groups <- valid_for_keys[, .(
   group_records = .N,
   first_source_record_index = min(source_record_index)
-), by = .(patient_id, timestamp, glucose_mg_dl)][group_records > 1L]
+), by = .(patient_id, timestamp, system_time, glucose_mg_dl)][group_records > 1L]
 if (nrow(exact_duplicate_groups)) {
   duplicate_issue_data <- exact_duplicate_groups[, .(
     patient_id,
@@ -697,7 +704,10 @@ if (nrow(exact_duplicate_groups)) {
 set_result(
   "DUP-001",
   result_for_findings("DUP-001", nrow(exact_duplicate_groups) > 0),
-  if (nrow(exact_duplicate_groups)) "Exact duplicate canonical patient-time-glucose groups were detected; dual-clock equality was unavailable." else "No exact duplicate canonical patient-time-glucose groups were detected; dual-clock equality was unavailable.",
+  paste0(
+    if (nrow(exact_duplicate_groups)) "Exact duplicate canonical patient-time-glucose groups were detected; " else "No exact duplicate canonical patient-time-glucose groups were detected; ",
+    clock_note, "; source lineage was not compared."
+  ),
   coverage = "partial"
 )
 
@@ -707,7 +717,7 @@ conflict_groups <- valid_for_keys[, .(
   minimum_glucose = min(glucose_mg_dl),
   maximum_glucose = max(glucose_mg_dl),
   first_source_record_index = min(source_record_index)
-), by = .(patient_id, timestamp)][distinct_glucose > 1L]
+), by = .(patient_id, timestamp, system_time)][distinct_glucose > 1L]
 if (nrow(conflict_groups)) {
   conflict_issue_data <- conflict_groups[, .(
     patient_id,
@@ -728,8 +738,11 @@ if (nrow(conflict_groups)) {
 set_result(
   "VALUE-001",
   result_for_findings("VALUE-001", nrow(conflict_groups) > 0),
-  if (nrow(conflict_groups)) "Canonical same-timestamp glucose conflicts were detected; dual-clock conflict grouping was unavailable." else "No canonical same-timestamp glucose conflicts were detected; dual-clock conflict grouping was unavailable.",
-  coverage = "partial"
+  paste0(
+    if (nrow(conflict_groups)) "Canonical same-timestamp glucose conflicts were detected; " else "No canonical same-timestamp glucose conflicts were detected; ",
+    clock_note, "."
+  ),
+  coverage = if (two_clocks) "full" else "partial"
 )
 
 censor_groups <- audit[glucose_censor %in% c("low", "high"), .(
@@ -827,7 +840,8 @@ sequence_bounds_apply <- unit_supported &&
 sequence_parameters <- cgm_sequence_rule_parameters(
   rule_by_id,
   analytical_min = if (sequence_bounds_apply) device_glucose$analytical_min_mg_dl else NA_real_,
-  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_
+  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_,
+  system_time_anchors_bins = dataset_profile$time$system_time_anchors_bins %||% TRUE
 )
 sequence_result <- detect_cgm_sequence_rules(
   audit[!invalid_patient, .(
@@ -862,7 +876,8 @@ for (sequence_rule_id in intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)) {
     ),
     cgm_sequence_rule_status_text(
       sequence_rule_id, nrow(rule_findings) > 0, rule_executed,
-      sequence_result$value005_participants_not_assessed
+      sequence_result$value005_participants_not_assessed,
+      system_clock_mapped = two_clocks
     ),
     coverage = cgm_sequence_rule_coverage(
       sequence_rule_id, rule_executed,

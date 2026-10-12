@@ -358,6 +358,12 @@ dup004_complete003_audit_test_status <- system2(
 )
 stopifnot(identical(dup004_complete003_audit_test_status, 0L))
 
+two_clock_keys_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "two_clock_keys_test.R")
+)
+stopifnot(identical(two_clock_keys_test_status, 0L))
+
 partitioned_preflight_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "partitioned_preflight_test.R")

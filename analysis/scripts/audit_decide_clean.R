@@ -173,16 +173,25 @@ verification_profile <- list(
     path = file.path(cleaning_run_directory, "observations_cleaned.parquet"),
     format = "parquet"
   ),
-  columns = list(
-    patient_id = "patient_id",
-    timestamp = "timestamp",
-    glucose = "glucose_mg_dl",
-    glucose_original = "glucose_original",
-    glucose_censor = "glucose_censor"
+  columns = c(
+    list(
+      patient_id = "patient_id",
+      timestamp = "timestamp",
+      glucose = "glucose_mg_dl",
+      glucose_original = "glucose_original",
+      glucose_censor = "glucose_censor"
+    ),
+    # The cleaned layer keeps the second clock when one was mapped.
+    if (!is.null(dataset_profile$columns$system_time)) list(system_time = "system_time")
   ),
-  time = list(
-    timezone = "UTC",
-    timestamp_semantics = dataset_profile$time$timestamp_semantics
+  time = c(
+    list(
+      timezone = "UTC",
+      timestamp_semantics = dataset_profile$time$timestamp_semantics
+    ),
+    if (!is.null(dataset_profile$time$system_time_anchors_bins)) {
+      list(system_time_anchors_bins = dataset_profile$time$system_time_anchors_bins)
+    }
   ),
   device = dataset_profile$device,
   glucose_unit = "mg/dL",
