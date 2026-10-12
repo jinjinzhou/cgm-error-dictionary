@@ -262,7 +262,7 @@ cgm |> filter(is.na(ts))""",
 # Reference implementation: analysis/R/cgm_quality_handlers.R, detect_fixed_shift_sequences()""",
         ml_impact="A copied day inflates apparent stability and can leak an identical sequence across a time-based split.",
         evidence=dict(synthetic="45 of 45 injected sequences recovered; a day repeated with a 62-minute shift found. Background recurrence: 0 candidates in 50 iid, 50 autocorrelated, 50 low-innovation and 50 flat 7-day traces; exactly daily-periodic stress traces are flagged, by design. No finding in the 17 other tool-audit files.",
-                      note="Runs as a standalone detector; not yet part of the main audit runner."),
+                      note="Runs in both audit engines; a finding goes to review by a person and changes no data."),
     ),
     # ----------------------------------------------------------- glucose_value
     "VALUE-001": dict(
