@@ -30,17 +30,25 @@ COMPLETE003_AUDIT_VARIABLES <- c(
   "preceding_glucose_range", "hour_utc", "time_period_utc", "preceding_rate_band"
 )
 
+# Every DUP-004 checklist parameter the reference handler accepts is passed
+# through, so a change in the checklist changes what the audit detects.
 cgm_dup004_arguments <- function(rule_by_id) {
   p <- rule_by_id[["DUP-004"]]$parameters %||% list()
   arguments <- list(
-    minimum_sequence_length = p$minimum_sequence_length %||% 12L,
-    minimum_value_agreement = p$minimum_value_agreement %||% 0.95,
-    candidate_shift_minutes = unlist(p$candidate_shift_minutes %||% list(60, 300, 1440)),
-    expected_interval_minutes = p$expected_interval_minutes %||% 5,
-    interval_tolerance_seconds = p$interval_tolerance_seconds %||% 1,
-    require_non_overlapping_windows = isTRUE(p$require_non_overlapping_windows %||% TRUE)
+    minimum_sequence_length = p$minimum_sequence_length,
+    minimum_value_agreement = p$minimum_value_agreement,
+    candidate_shift_minutes = if (!is.null(p$candidate_shift_minutes)) unlist(p$candidate_shift_minutes),
+    expected_interval_minutes = p$expected_interval_minutes,
+    interval_tolerance_seconds = p$interval_tolerance_seconds,
+    require_non_overlapping_windows = p$require_non_overlapping_windows,
+    search_any_shift = p$search_any_shift,
+    any_shift_minimum_sequence_length = p$any_shift_minimum_sequence_length,
+    censored_values = if (!is.null(p$censored_values_mg_dl)) unlist(p$censored_values_mg_dl),
+    minimum_distinct_values = p$minimum_distinct_values,
+    maximum_window_repeats = p$maximum_window_repeats
   )
-  arguments
+  arguments <- arguments[!vapply(arguments, is.null, logical(1))]
+  arguments[intersect(names(arguments), names(formals(detect_fixed_shift_sequences)))]
 }
 
 # records: analysis_records from detect_cgm_sequence_rules() (patient_id,
@@ -81,7 +89,19 @@ detect_dup004_audit <- function(records, rule_by_id, id_columns) {
                            on = .(patient_id, t), mult = "first"]
   findings <- first_copy[, c("patient_id", id_columns), with = FALSE]
   findings[, timestamp := found$candidate_start]
-  findings[, group_records := 2 * as.numeric(found$aligned_pair_count)]
+  # Records in both windows, each counted once per participant even when
+  # findings overlap (a block repeated three times gives three pairs).
+  counted <- new.env()
+  findings[, group_records := vapply(seq_len(nrow(found)), function(i) {
+    f <- found[i]
+    times <- assessable[patient_id == f$patient_id &
+      ((t >= as.numeric(f$reference_start) & t <= as.numeric(f$reference_end)) |
+         (t >= as.numeric(f$candidate_start) & t <= as.numeric(f$candidate_end))), t]
+    key <- paste(f$patient_id, times)
+    fresh <- key[!vapply(key, exists, logical(1), envir = counted, inherits = FALSE)]
+    for (k in fresh) assign(k, TRUE, envir = counted)
+    as.numeric(length(fresh))
+  }, numeric(1))]
   findings[, original_value := sprintf(
     "shift %s min; %d readings from %s repeat from %s",
     format(found$estimated_shift_minutes, trim = TRUE),
@@ -202,6 +222,16 @@ cgm_shift_missingness_status_text <- function(rule_id, found, not_assessed = 0L,
       "Strata compared: preceding glucose range, UTC hour and period, preceding rate of change; censor state, device and source time zone are not compared by the audit."
     )
   )
+  if (rule_id == "COMPLETE-003" && !is.na(assessed) && assessed == 0L) {
+    return(paste0(
+      "Not assessed: no participant had one reading per five-minute bin after copies, conflicts and out-of-range values were set aside",
+      if (not_assessed > 0) paste0(" (", not_assessed, " participant(s) with a bin holding more than one reading; see BIN-001)") else "",
+      ". No record was changed."
+    ))
+  }
+  if (rule_id == "COMPLETE-003" && !is.na(assessed)) {
+    base <- paste0(base, " ", assessed, " participant(s) assessed.")
+  }
   if (not_assessed > 0) {
     base <- paste0(
       base, " ", not_assessed, " participant(s) were not assessed because ",
@@ -211,9 +241,17 @@ cgm_shift_missingness_status_text <- function(rule_id, found, not_assessed = 0L,
   paste(base, "Evaluated after exact copies, same-time conflicts, two-clock conflicts and out-of-range values were set aside; detection only, no record was changed.")
 }
 
-cgm_shift_missingness_coverage <- function(rule_id, not_assessed = 0L) {
+cgm_shift_missingness_coverage <- function(rule_id, not_assessed = 0L, assessed = NA_integer_) {
+  if (!is.na(assessed) && assessed == 0L) return("not_executed")
   if (rule_id == "COMPLETE-003") return("partial")
   if (not_assessed > 0) "partial" else "full"
+}
+
+# Result status for COMPLETE-003: skipped when no participant could be
+# assessed, so that "no signal" is never reported for data that were not
+# examined.
+complete003_result_status <- function(found, assessed) {
+  if (assessed == 0L) "skipped" else if (found) "warning" else "passed"
 }
 
 # Entries that the audit reports as not executed because they are checked

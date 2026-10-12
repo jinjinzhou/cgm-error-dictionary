@@ -1071,6 +1071,7 @@ complete003_selected <- "COMPLETE-003" %in% selected_rule_ids
 dup004_not_assessed <- 0
 complete003_count_tables <- list()
 complete003_not_assessed <- 0
+complete003_assessed <- 0
 
 message(
   "Processing ", length(active_bucket_ids),
@@ -1247,6 +1248,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       bucket_counts <- complete003_stratum_counts(bucket_analysis_records, config)
       complete003_count_tables[[length(complete003_count_tables) + 1L]] <- bucket_counts$counts
       complete003_not_assessed <- complete003_not_assessed + bucket_counts$not_assessed
+      complete003_assessed <- complete003_assessed + bucket_counts$assessed
     }
   }
 
@@ -1544,11 +1546,14 @@ if (dup004_selected) {
 if (complete003_selected) {
   set_result(
     "COMPLETE-003",
-    if (finding_counts[["COMPLETE-003"]] > 0) "warning" else "passed",
+    complete003_result_status(finding_counts[["COMPLETE-003"]] > 0, complete003_assessed),
     cgm_shift_missingness_status_text(
-      "COMPLETE-003", finding_counts[["COMPLETE-003"]] > 0, complete003_not_assessed
+      "COMPLETE-003", finding_counts[["COMPLETE-003"]] > 0, complete003_not_assessed,
+      complete003_assessed
     ),
-    coverage = cgm_shift_missingness_coverage("COMPLETE-003")
+    coverage = cgm_shift_missingness_coverage(
+      "COMPLETE-003", complete003_not_assessed, complete003_assessed
+    )
   )
 }
 

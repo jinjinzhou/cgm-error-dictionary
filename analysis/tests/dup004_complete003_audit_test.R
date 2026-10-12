@@ -114,6 +114,43 @@ stopifnot(
 copy_record <- dup004$findings[timestamp == copy_start, source_record_index][[1]]
 stopifnot(observations[source_record_index == copy_record, timestamp] == copy_start)
 
+cat("Test 2b: overlapping DUP-004 findings count each record once\n")
+# The same hour appears on days 0, 1 and 2: two one-day pairs share the day-1
+# block, which must be counted once (36 records, not 48).
+# The block is a regular, varying run built here, so dropped readings do not
+# break it.
+in_hour <- function(x, day) x$timestamp >= start + day * 86400 + 14 * 3600 &
+  x$timestamp < start + day * 86400 + 15 * 3600
+triple <- copy(observations[patient_id == "P2"])
+triple <- triple[!(in_hour(triple, 0) | in_hour(triple, 1) | in_hour(triple, 2))]
+block <- data.table(patient_id = "P2",
+                    timestamp = start + 14 * 3600 + 300 * (0:11),
+                    glucose = c(101, 105, 112, 118, 121, 119, 114, 108, 103, 99, 97, 98))
+for (day in 0:2) triple <- rbind(triple, copy(block)[, timestamp := timestamp + day * 86400],
+                                 fill = TRUE)
+setorder(triple, timestamp)
+triple[, source_record_index := .I]
+triple_found <- detect_dup004_audit(as_analysis_records(triple), rule_by_id, "source_record_index")
+stopifnot(
+  nrow(triple_found$findings) == 2L,
+  sum(triple_found$findings$group_records) == 36
+)
+
+cat("Test 2c: COMPLETE-003 with no assessable participant is skipped, not passed\n")
+crowded <- data.table(
+  patient_id = rep(c("Q1", "Q2"), each = 200),
+  t = rep(as.numeric(start) + 60 * (0:199), 2),
+  glucose = rep(100 + (0:199) %% 40, 2),
+  source_order = 1:400, source_record_index = 1:400
+)
+crowded_counts <- complete003_stratum_counts(crowded, config)
+stopifnot(
+  crowded_counts$assessed == 0L,
+  crowded_counts$not_assessed == 2L,
+  identical(complete003_result_status(FALSE, crowded_counts$assessed), "skipped"),
+  identical(cgm_shift_missingness_coverage("COMPLETE-003", 2L, crowded_counts$assessed), "not_executed")
+)
+
 cat("Test 3: both engines report the same findings end to end\n")
 input_data <- observations[, .(
   person_key = patient_id,

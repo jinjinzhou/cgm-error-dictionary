@@ -905,11 +905,14 @@ if ("COMPLETE-003" %in% selected_rule_ids) {
   )
   set_result(
     "COMPLETE-003",
-    if (nrow(complete003$findings)) "warning" else "passed",
+    complete003_result_status(nrow(complete003$findings) > 0, complete003_counts$assessed),
     cgm_shift_missingness_status_text(
-      "COMPLETE-003", nrow(complete003$findings) > 0, complete003_counts$not_assessed
+      "COMPLETE-003", nrow(complete003$findings) > 0, complete003_counts$not_assessed,
+      complete003_counts$assessed
     ),
-    coverage = cgm_shift_missingness_coverage("COMPLETE-003")
+    coverage = cgm_shift_missingness_coverage(
+      "COMPLETE-003", complete003_counts$not_assessed, complete003_counts$assessed
+    )
   )
 }
 
@@ -1398,7 +1401,7 @@ report_lines <- c(
   "- Inspect `scope_limited_rules.csv`; a partial check is not evidence that the entire checklist rule passed.",
   "- Use timing-aware metric sensitivity when ANALYSIS-003 is a warning.",
   "- Preserve the input Parquet files; this audit produced no cleaned dataset.",
-  "- Keep the output under the source data's access controls: `PRIVACY-001` is not automated and the issue log can contain participant identifiers.",
+  "- Keep the output under the source data's access controls: `PRIVACY-001` is checked outside the audit by `analysis/scripts/preflight_release_privacy.R` and the issue log can contain participant identifiers.",
   "",
   "## Assumptions and open questions",
   "",
