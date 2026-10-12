@@ -13,10 +13,11 @@ Function libraries. Nothing here runs on its own: programs in
 | `cgm_clinical_metrics.R` | `cgm_workflow.R` | Time in range, GMI, and the other metric definitions |
 | `project_paths.R` | step 1 | Portable paths in generated files |
 | `privacy_release_preflight.R` | release check | The privacy scan |
-| `reference_detectors.R` | paper scripts, tests | One counting detector per entry; the logic behind the public-dataset counts |
+| `reference_detectors.R` | paper scripts, tests | Counting detectors for the 14 record-level entries; the logic behind the public-dataset counts |
 | `cgm_sequence_rules.R`, `cgm_shift_and_missingness_rules.R` | both audit engines | Sequence rules, DUP-004 and COMPLETE-003 in the audit; detection only, routed to review |
 | `cgm_quality_handlers.R`, `cgm_selective_missingness.R` | audit engines, tests | The tested DUP-004 and COMPLETE-003 detectors |
 | `cgm_interpolation_checks.R`, `cgm_idempotence.R` | outside the audit | ANALYSIS-002 on resampled data; PROV-003 by comparing two runs |
-| `cgm_time_semantics.R`, `cgm_patient_sensitivity.R`, `dup004_benchmark.R` | tests, benchmarks | TIME-002 transmitter-clock comparison and benchmarks; not called by the audit engines |
+| `cgm_coverage_checks.R`, `cgm_unit_checks.R` | both audit engines | COMPLETE-002 window coverage; FILE-003 unit-switch screen |
+| `cgm_time_semantics.R`, `cgm_patient_sensitivity.R`, `dup004_benchmark.R` | paper sensitivity scripts, `validate_cgm_configuration.R`, tests, benchmarks | TIME-002 transmitter-clock comparison, VALUE-005 sensitivity, DUP-004 benchmark; not called by the audit engines |
 | `censored_handling_prespec.R` | paper, section 6 | The Low/High derivation |
-| `cgm_hypoglycemia_event_analysis.R` | its own tests | Hypoglycemia events; not used by the pipeline or the paper |
+| `cgm_hypoglycemia_event_analysis.R` | its own test | Hypoglycemia events; not used by the pipeline or the paper |

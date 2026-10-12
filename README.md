@@ -3,8 +3,8 @@
 A catalog of the ways real-world continuous glucose monitoring (CGM) data go
 wrong, with a reference implementation that detects them. Each of the 34
 entries gives a plain definition, a detection signature with its parameters, a
-default action, a reference detector, a small worked example, and the published
-sources behind it. Pick up one entry and drop it into your own pipeline, or run
+default action, a reference detector, and the published sources behind it;
+12 entries also have a small worked example. Pick up one entry and drop it into your own pipeline, or run
 the whole audit on a Parquet file.
 
 Open `docs/error_dictionary/cgm_error_dictionary.html` in a browser to read the
@@ -24,13 +24,14 @@ scripts behind the paper).
         ▼
  analysis/scripts/         programs you run ──uses──► analysis/R/  (function libraries)
         │
-        │  1 INTAKE    generate_profile_from_intake.R   intake answers -> dataset profile
-        │  2 AUDIT     audit_cgm.R                      checks all 34 entries; never changes data
-        │  3 DECIDE    decide_cleaning_action.R         what may be cleaned; writes the review packet
-        │  4 APPROVE   a person adds --approved-by "Name"
-        │  5 CLEAN     run_cgm_cleaning.R               a cleaned copy and a per-record log
-        │  6 RE-AUDIT  audit_cgm.R on the cleaned copy
-        │  audit_decide_clean.R runs steps 2 to 6 with a gate between each
+        │  INTAKE    generate_profile_from_intake.R   intake answers -> dataset profile
+        │  AUDIT     audit_cgm.R                      reports on all 34 entries, checking those
+        │                                             it can; never changes data
+        │  DECIDE    decide_cleaning_action.R         what may be cleaned; writes the review packet
+        │  APPROVE   a person adds --approved-by "Name"
+        │  CLEAN     run_cgm_cleaning.R               a cleaned copy and a log of changed records
+        │  RE-AUDIT  audit_cgm.R on the cleaned copy
+        │  audit_decide_clean.R runs AUDIT to RE-AUDIT, stopping where a person must decide
         ▼
  your project folder,      results/: reports, review packet, cleaned copy
    outside the repository   (your data is never changed)
@@ -47,7 +48,7 @@ reported, never applied.
 | You want to | Run | Read first |
 |---|---|---|
 | Check and clean your own data | `generate_profile_from_intake.R`, then `audit_decide_clean.R` | `docs/RUN_ON_YOUR_DATA.md` |
-| Only check, never clean | `audit_cgm.R` | the same guide, step 4 |
+| Only check, never clean | `audit_cgm.R` | the same guide, step 4 (the guide numbers its own steps) |
 | Check that a rerun gives the same result | `check_idempotence.R` | the same guide, step 6 |
 | Check files before sharing them | `preflight_release_privacy.R` | the same guide, step 7 |
 | See the whole pipeline on synthetic data, checked against the paper | `examples/paper_demo/run_paper_demo.R` | `examples/paper_demo/README.md` |
@@ -57,11 +58,14 @@ reported, never applied.
 Files are named by what they do, not by step, and follow a common layout for
 R projects: functions in `R/`, programs in `scripts/`, settings in `config/`,
 tests in `tests/`. A few files serve neither the pipeline nor the paper and
-are kept from earlier versions: `analysis/scripts/audit_checklist_schema.R`,
-`analysis/R/cgm_hypoglycemia_event_analysis.R` with its two tests,
-`analysis/config/adjudication_protocol.yaml` with its test, and
-`examples/synthetic_setup/02_generate_profile_from_intake.R` (an older copy
-of `generate_profile_from_intake.R`).
+are kept from earlier versions: `analysis/scripts/audit_checklist_schema.R`
+(its checks are repeated by `validate_cgm_configuration.R`),
+`analysis/R/cgm_hypoglycemia_event_analysis.R` with
+`hypoglycemia_event_analysis_test.R`, and
+`analysis/config/adjudication_protocol.yaml` with its test.
+`examples/synthetic_setup/02_generate_profile_from_intake.R` is an older copy
+of `generate_profile_from_intake.R` that `run_all.R` still uses; use the
+`analysis/scripts` version for your own data.
 
 ## No data in this repository
 
