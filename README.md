@@ -51,7 +51,8 @@ input.
 | `analysis/config/evidence_registry.yaml` | The published sources the dictionary cites |
 | `analysis/scripts/error_dictionary_entries.py` | Plain definitions, reference detectors, examples, and model-training notes |
 | `analysis/scripts/render_error_dictionary.py` | Builds the HTML dictionary and its JSON export |
-| `analysis/R/` | The audit, cleaning-decision, and cleaning engine |
+| `analysis/scripts/` | All command-line programs, grouped by purpose in its README; the main program is `audit_decide_clean.R` |
+| `analysis/R/` | The audit, cleaning-decision, and cleaning engine (see its README) |
 | `analysis/tests/` | Tests on synthetic and deterministic data |
 | `analysis/tool_audit/` | Synthetic test files and scripts for testing other CGM tools |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |

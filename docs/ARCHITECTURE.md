@@ -178,6 +178,6 @@ examples/
 docs/
 ```
 
-A smaller step with the same effect for readers: keep the paths, and add a short
-README inside `analysis/scripts/` and `analysis/R/` that sorts their files into the
-groups above.
+A smaller step with the same effect for readers, taken now: the paths stay,
+and `analysis/scripts/README.md` and `analysis/R/README.md` sort their files
+into these groups.
