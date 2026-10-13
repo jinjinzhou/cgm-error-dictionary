@@ -51,18 +51,13 @@ reported, never applied.
 | Only check, never clean | `audit_cgm.R` | the same guide, step 4 (the guide numbers its own steps) |
 | Check that a rerun gives the same result | `check_idempotence.R` | the same guide, step 6 |
 | Check files before sharing them | `preflight_release_privacy.R` | the same guide, step 7 |
-| See the whole pipeline on synthetic data, checked against the paper | `examples/paper_demo/run_paper_demo.R` | `examples/paper_demo/README.md` |
+| Check that the code works, on synthetic data | `examples/synthetic_setup/run_all.R` and the tests in `analysis/tests/` | `examples/synthetic_setup/README.md` |
 | Read the dictionary | open `docs/error_dictionary/cgm_error_dictionary.html` | |
 | Know what a file does | | `analysis/scripts/README.md`, `analysis/R/README.md` |
 
 Files are named by what they do, not by step, and follow a common layout for
 R projects: functions in `R/`, programs in `scripts/`, settings in `config/`,
-tests in `tests/`. A few files serve neither the pipeline nor the paper and
-are kept from earlier versions: `analysis/scripts/audit_checklist_schema.R`
-(its checks are repeated by `validate_cgm_configuration.R`),
-`analysis/R/cgm_hypoglycemia_event_analysis.R` with
-`hypoglycemia_event_analysis_test.R`, and
-`analysis/config/adjudication_protocol.yaml` with its test.
+tests in `tests/`.
 `examples/synthetic_setup/02_generate_profile_from_intake.R` only runs
 `analysis/scripts/generate_profile_from_intake.R` on the example's intake.
 

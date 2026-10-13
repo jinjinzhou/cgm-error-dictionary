@@ -32,7 +32,6 @@ between each. The other files are its steps, for running one at a time.
 | `validate_cgm_configuration.R` | Checks that the configuration files agree with each other | Before every pull request |
 | `validate_config_schemas.py` | Checks the YAML files against their JSON schemas | Before every pull request |
 | `validate_rule_evidence_basis.R` | Checks that every entry's evidence cites a registered source | After editing evidence |
-| `audit_checklist_schema.R` | An older structure check of the checklist | Not used by anything else |
 
 ## 3. Reproduce the paper
 
@@ -42,8 +41,8 @@ between each. The other files are its steps, for running one at a time.
 | DUP-004 benchmark | `run_dup004_background_recurrence_benchmark.R` |
 | Section 4, AI-READI | `convert_aireadi_to_parquet.R`, `run_aireadi_benchmark.R`, `run_aireadi_priority_sensitivities.R` |
 | Section 5, public datasets | `profile_public_cgm_source.R`, `convert_public_cgm_datasets.R`, `run_reference_detectors_public.R`, `summarize_public_audit.py` |
-| Section 6, Low and High readings | `run_censor_mapping_sensitivity.R`, `summarize_censored_handling_prespec.R`, `check_censored_handling_against_aireadi.R` |
-| Figures 3 and S2 | `draw_figure3_dose_response.R`, `draw_figure_s2_clock_conflict_example.R` |
+| Section 6, Low and High readings | `run_censor_mapping_sensitivity.R`, `summarize_censored_handling_prespec.R` |
+| Figure S2 | `draw_figure_s2_clock_conflict_example.R` |
 
 The order within each row, and what each reads, is in the main `README.md`
 under "Scripts behind the paper's analyses".

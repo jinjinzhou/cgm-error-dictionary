@@ -20,4 +20,3 @@ Function libraries. Nothing here runs on its own: programs in
 | `cgm_coverage_checks.R`, `cgm_unit_checks.R` | both audit engines | COMPLETE-002 window coverage; FILE-003 unit-switch screen |
 | `cgm_time_semantics.R`, `cgm_patient_sensitivity.R`, `dup004_benchmark.R` | paper sensitivity scripts, `validate_cgm_configuration.R`, tests, benchmarks | TIME-002 transmitter-clock comparison, VALUE-005 sensitivity, DUP-004 benchmark; not called by the audit engines |
 | `censored_handling_prespec.R` | paper, section 6 | The Low/High derivation |
-| `cgm_hypoglycemia_event_analysis.R` | its own test | Hypoglycemia events; not used by the pipeline or the paper |
