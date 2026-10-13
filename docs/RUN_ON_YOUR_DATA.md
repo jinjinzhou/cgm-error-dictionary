@@ -122,7 +122,7 @@ approved: unless the run is blocked (exit 4) or nothing needs cleaning
 `quality_report.md` (start here), `quality_summary.csv` (one row per
 dictionary entry, with whether it was checked in full, in part, or not at
 all), and `quality_issues.parquet` (the flagged records). An entry that was
-not checked is never counted as passed.
+not checked is never counted as passed. Step 9 lists every file the audit writes.
 
 To audit without any cleaning step, run
 `Rscript analysis/scripts/audit_cgm.R ~/Projects/my_cgm_audit/dataset_profile.generated.yaml`
@@ -148,12 +148,17 @@ stays and is listed for review. The cleaning step writes a new folder with:
   excluded), and the versions used
 - `verification/`, the re-audit of the cleaned copy
 
+It also writes `cleaning_report.md` (the result in words) and a table of
+readings removed per participant; step 9 lists every file.
+
 ## 6. Checks that run outside the audit
 
 Steps 2 to 5 are all an ordinary run needs: the main program checks every
 entry it can and reports every finding. Four dictionary entries are not
 about one dataset at one moment, so the audit lists them as "Checked outside
-the audit" and names the tool. Run them only in the situations below.
+the audit" and names the tool. Run them only in the situations below. Two
+other entries, TIME-002 and ANALYSIS-004, need more than one file or a
+column most files lack; step 8 explains how to check them.
 
 | Entry | When | Run |
 |---|---|---|
@@ -244,6 +249,226 @@ content is included, a review is still pending, or a file contains text the
 policy does not allow. A pass means only that these checks found nothing; it
 does not replace your institution's review. Give the last argument, the
 output folder, so the results are not written inside the repository.
+
+## 8. Two entries the audit cannot check on one file
+
+The audit reports TIME-002 and ANALYSIS-004 as not checked (or, for
+TIME-002, as a warning about missing information) because each needs
+something a single audit input does not have. Each has its own tool. Run
+it when the situation below applies.
+
+### TIME-002: the clock shifted, for example by an hour
+
+**What the audit reports.** If the intake gives `timezone: unknown` or
+`timestamp_semantics: unknown`, the audit reports TIME-002 as a warning on
+every reading, with coverage "partial". The warning means that the meaning
+of the timestamps was not declared; it is not a detected shift. Otherwise
+the audit reports TIME-002 as not applicable and not executed. The audit
+never compares clocks for TIME-002, even when `system_time_column` is
+given.
+
+**What the check needs.** For each participant, the readings in the order
+the device recorded them, and for each reading:
+
+| Column | Example | Required |
+|---|---|---|
+| Participant | `patient_id` | yes |
+| Timestamp, as a date-time | `timestamp` | yes |
+| Order in which the device recorded the readings, unique within a participant | `source_record_index`, or the row number if the file is in recording order | yes |
+| Transmitter clock, in seconds | Dexcom `transmitterTime` | for the clock comparison |
+| Transmitter identifier | Dexcom `transmitterId` | for the clock comparison |
+| Glucose | `glucose` | no; used to tell ties with the same value from ties with different values |
+| Time zone label, data stream | | no |
+
+Without the two transmitter columns, the function still reports timestamps
+that go back and readings that share a timestamp, but it compares no clocks,
+so it cannot find a shift.
+
+**What it does.** Between each reading and the one recorded just before it,
+when both come from the same transmitter, it compares the change in the
+timestamp with the change in the transmitter clock. It never changes the
+data.
+
+- `material_clock_discrepancy`: the two changes differ by more than 1
+  second.
+- `one_hour_clock_discrepancy`: they differ by 3,600 seconds, within 1
+  second.
+- `timestamp_reversal`: the timestamp is earlier than that of the reading
+  recorded just before it.
+- `dst_associated_signature`: a one-hour difference on the date of a U.S.
+  daylight-saving change. This is a calendar association; it does not prove
+  that daylight saving caused the shift.
+
+**Where the code is.** `audit_cgm_time_semantics_data_frame()` in
+`analysis/R/cgm_time_semantics.R`. Only its test,
+`analysis/tests/time_semantics_test.R`, calls this function. The paper's
+AI-READI sensitivity script (`run_aireadi_priority_sensitivities.R`) makes
+the same comparison with its own code, using the AI-READI transmitter
+columns.
+
+**How to run it.** In R, from the repository folder (change the column
+names to yours):
+
+```r
+library(arrow); library(dplyr)
+source("analysis/R/cgm_quality_handlers.R")
+source("analysis/R/cgm_time_semantics.R")
+cgm <- as.data.frame(read_parquet("~/Projects/my_cgm_audit/cgm.parquet"))
+cgm$recording_order <- seq_len(nrow(cgm))   # only if the file is in recording order
+result <- audit_cgm_time_semantics_data_frame(
+  cgm,
+  patient_col = "patient_id",
+  timestamp_col = "timestamp",
+  source_order_col = "recording_order",
+  glucose_col = "glucose",
+  transmitter_time_col = "transmitter_time",
+  transmitter_id_col = "transmitter_id"
+)
+result$dataset_summary        # counts for the whole file
+result$participant_summary    # one row per participant
+result$flagged_transitions    # the pairs of readings that disagree
+```
+
+If the order column has the same value twice for one participant, the
+function stops with an error rather than guess an order. Keep the results
+in protected storage: `participant_summary` and `flagged_transitions` name
+participants and times.
+
+### ANALYSIS-004: raw and cleaned metrics computed over different windows
+
+**What the audit reports.** Always not applicable and not executed: one
+audit sees one version of the data, and this entry is about comparing two.
+
+**What the check needs.** Two versions of the same data: the file you
+audited (raw) and the cleaned copy from step 5
+(`observations_cleaned.parquet`).
+
+**What it does.** For each participant, it sets one window that starts at
+the participant's first raw reading and lasts `analysis.window.days` days
+(180 in `analysis_config.yaml`). It computes the CGM metrics (mean glucose,
+time in range, and others) in the raw and in the cleaned version over that
+same window, then the change between them. Because both versions use the
+same window, a difference reflects cleaning, not a different window. If you
+compare raw and cleaned metrics with your own code instead, do the same:
+start both windows at the participant's first raw reading.
+
+**Where the code is.** `run_patient_impact_analysis()` in
+`analysis/R/cgm_workflow.R`. Only the smoke test
+(`analysis/tests/smoke_test.R`) calls it.
+
+**How to run it.** Write a local settings file next to
+`analysis_config.yaml` (files ending in `.local.yaml` there are never
+committed), then run the function. In R, from the repository folder:
+
+```r
+x <- yaml::read_yaml("analysis/config/analysis_config.yaml")
+x$datasets$comparison$raw$path <- path.expand("~/Projects/my_cgm_audit/cgm.parquet")
+x$datasets$comparison$raw$columns <- list(
+  patient_id = "patient_id", timestamp = "timestamp", glucose = "glucose")
+x$datasets$comparison$cleaned$path <- path.expand(
+  "~/Projects/my_cgm_audit/results/cgm-cleaning-RUN/observations_cleaned.parquet")
+x$datasets$comparison$cleaned$columns <- list(
+  patient_id = "patient_id", timestamp = "timestamp", glucose = "glucose_mg_dl")
+x$outputs$patient_impact_dir <- path.expand("~/Projects/my_cgm_audit/results/patient_impact")
+yaml::write_yaml(x, "analysis/config/my_cgm_audit.local.yaml")
+
+source("analysis/R/cgm_clinical_metrics.R")
+source("analysis/R/cgm_workflow.R")
+run_patient_impact_analysis("analysis/config/my_cgm_audit.local.yaml")
+```
+
+The raw timestamp column must be stored as a date-time, and raw glucose as
+numbers in mg/dL. A text value such as `Low` counts as missing in the raw
+version, while the cleaned copy holds it as 39 (VALUE-003), so such
+readings change the comparison. The function writes a folder
+`patient-impact-<time>` (see step 9).
+
+## 9. What each output file is
+
+Every run writes a new folder named after the step and the time (UTC), so
+earlier results are not overwritten. Files marked "names participants" hold
+one row per participant or per record; the others can still hold file paths,
+times or counts. Keep all of them in protected storage, and run step 7
+before sharing any of them.
+
+**In the output folder itself** (`results/`):
+
+| File | Written by | What it holds |
+|---|---|---|
+| `latest_run.yaml` | each audit | The folder of the latest audit (`output_directory`) |
+| `latest_preflight.yaml` | each check before a large-data audit | The folder and status (`ready` or `blocked`) of the latest check |
+| `latest_cleaning_run.yaml` | each cleaning run | The folder of the latest cleaning run |
+
+**The check before a large-data audit** (`cgm-quality-preflight-<time>-<id>/`;
+only with `engine: partitioned_hash`). It reads only the file footers,
+never glucose values or identifiers.
+
+| File | What it holds |
+|---|---|
+| `preflight_report.md` | The result in words: ready or blocked, and why |
+| `preflight_summary.yaml` | The same, for programs: status, blockers, advisories |
+| `input_file_footer_summary.csv` | One row per input file: rows, size, time last changed, its column layout, missing required columns, and any error reading the footer |
+| `schema_variants.csv` | The different column layouts found across the input files |
+
+**The audit** (`cgm-quality-audit-<time>-<id>/`, or
+`cgm-quality-audit-partitioned-<time>-<id>/` for large data):
+
+| File | When | What it holds |
+|---|---|---|
+| `quality_report.md` | always | The result in words. Start here |
+| `quality_summary.csv` | always | One row per dictionary entry: whether it was checked in full, in part or not at all (`execution_coverage`), the result (`result_status`) and why (`status_reason`), and the numbers of findings, records and participants |
+| `quality_issues.parquet` | always | One row per finding: entry, participant, scope, records affected, the value as the source wrote it, and the dictionary's default action, marked as not applied. Names participants |
+| `unexecuted_rules.csv` | always | The rows of `quality_summary.csv` whose result is `skipped` or `not_applicable` |
+| `scope_limited_rules.csv` | always | The rows of `quality_summary.csv` whose coverage is not full |
+| `dataset_summary.csv` | always | One row: rows, participants, first and last valid time, the declared unit, time zone and device, and the overall status |
+| `participant_interval_profile.parquet` | always | One row per participant: readings with a valid time, and the intervals between readings (median, 95th percentile, maximum, share within the device's expected range). Names participants |
+| `input_file_manifest.csv` | always | One row per input file: path, size, time last changed, and md5 fingerprint. Cleaning later uses it to confirm the input has not changed |
+| `run_manifest.yaml` | always | How the run was made: input, device, versions and checksums of every setting file, counts by result and coverage |
+| `file_errors.csv` | only when a file cannot be read | The file and the error (FILE-001); the audit stops |
+| `schema_errors.csv` | only when a required column is missing | The file and the missing columns (FILE-002); the audit stops |
+| `partition_execution_summary.csv` | large data only | One row per hash bucket: rows staged and the limit per bucket |
+| `oversized_buckets.csv` | large data, only when a bucket is too large | The buckets over the limit; the audit stops |
+| `scan_error.csv` | large data, only when a file scan fails | The error; the audit stops |
+
+**The cleaning decision** (written into the audit folder):
+
+| File | When | What it holds |
+|---|---|---|
+| `cleaning_decision.md` | always | The review packet: the verdict, what would be cleaned, and every item a person must decide. Read it before step 5 |
+| `cleaning_decision.yaml` | always | The same decision, for programs: verdict, plan, items for review, blockers, policy and versions. Before it writes anything, cleaning recounts each planned entry and stops if a count differs from this plan |
+| `cleaning_decision_participant_burden.csv` | when the plan would remove readings | One row per participant: estimated readings removed and their share. An upper bound, because one reading can match several entries. Names participants |
+| `pipeline_summary.yaml` | each run of `audit_decide_clean.R` | Where the pipeline stopped and why: exit status, outcome, and the audit and cleaning folders. Written in the output folder itself if the audit did not finish |
+
+**Cleaning** (`cgm-cleaning-<time>-<id>/`; only after approval):
+
+| File | When | What it holds |
+|---|---|---|
+| `observations_cleaned.parquet` | after cleaning | The cleaned copy: participant, timestamp, glucose in mg/dL, the original time and value, Low or High status, the record's source id, whether it was standardized and by which entry, the cleaning run id and version, and `system_time` when the input had a second clock |
+| `cleaning_log.parquet` | after cleaning | One row per excluded or standardized record: entry, action, reason, original and standardized values. Unchanged records have no row |
+| `cleaning_report.md` | after cleaning | The result in words: approver, rows in, retained, standardized and excluded, and the readings excluded under each entry |
+| `cleaning_manifest.yaml` | after cleaning, or when cleaning stopped at the participant limit | Approver, counts (rows in = retained + excluded), findings left for review, and versions; if cleaning stopped, the reason |
+| `participant_burden.csv` | after cleaning | One row per participant: readings with a valid time, readings excluded, and their share. Names participants |
+| `participant_burden_at_stop.csv` | only when cleaning stopped | The same table, written instead of a cleaned copy when cleaning runs without a named approver and a participant would lose more than the policy allows. Names participants |
+| `verification_profile.yaml` | after cleaning | The settings for the re-audit of the cleaned copy |
+| `verification/` | after cleaning | The re-audit: a full audit folder, as above |
+
+**The comparison of raw and cleaned metrics** (`patient-impact-<time>/`;
+step 8, ANALYSIS-004):
+
+| File | What it holds |
+|---|---|
+| `patient_metrics_raw.parquet`, `patient_metrics_cleaned.parquet` | One row per participant: the metrics in each version, and the window used |
+| `patient_metric_changes.parquet` | The change in each metric, per participant |
+| `patient_clinical_impact.parquet` | Per participant, whether a change crosses a clinical threshold |
+| `cohort_metric_summary.csv` | The changes summarized over participants, with confidence intervals |
+| `clinical_threshold_summary.csv` | How many participants had a clinically relevant change |
+| `cohort_flow_summary.csv` | How many participants entered each stage of the comparison |
+| `issue_burden_relationships.csv` | Only when an issue table is given in the settings |
+| `run_manifest.yaml` | Settings and versions |
+
+The summaries in `cohort_metric_summary.csv`, `clinical_threshold_summary.csv`
+and `cohort_flow_summary.csv` hold counts and averages only, but run step 7
+on them before sharing all the same.
 
 ## Limits to know
 
