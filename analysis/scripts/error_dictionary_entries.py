@@ -114,7 +114,7 @@ PRIOR_REPORTS = {
 CANDIDATE_RULES = [
     ("Days with more than 288 readings", "A 5-minute device cannot produce more than 288 readings in a day. A direct per-day count catches duplication that DUP-001 to BIN-001 miss, since those rules only see it indirectly.", "duplicate_conflict"),
     ("Unmapped or many-to-one participant identifiers", "When a study identifier is joined to a source identifier, some source ids may not map and one study id may map to several source ids. ID-001 does not cover the many-to-one case.", "identity_session"),
-    ("Dual-clock conflicts spanning more than 24 hours", "DUP-002 and DUP-003 only consider conflicts within 24 hours. Longer spans, for example after travel across time zones, are neither removed nor flagged, so an analyst cannot find them.", "timestamp"),
+    ("Dual-clock conflicts longer than 24 hours", "DUP-002 and DUP-003 have no time limit. The VHA pipeline removed only conflicts within 24 hours; longer ones, for example after travel across time zones, were neither removed nor flagged there and reached TIME-004, BIN-001 and VALUE-005.", "timestamp"),
     ("Unused device lineage fields", "Exports often carry a transmitter id, transmitter time, and upload or generation fields. These are exactly the fields DUP-001, DUP-004, and ID-002 ask for, and pipelines rarely use them.", "identity_session"),
     ("Sensor sessions", "Sensor session boundaries (each sensor is worn for a fixed number of days) would give ANALYSIS-002 and SIGNAL-003 the context they lack.", "completeness"),
     ("Sparse periods at the start and end of a data extract", "Readings far before or after the main collection period can be sparse. No entry sets an inclusion window.", "completeness"),

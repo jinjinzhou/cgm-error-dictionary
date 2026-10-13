@@ -874,8 +874,8 @@
       "identity_session"
     ],
     [
-      "Dual-clock conflicts spanning more than 24 hours",
-      "DUP-002 and DUP-003 only consider conflicts within 24 hours. Longer spans, for example after travel across time zones, are neither removed nor flagged, so an analyst cannot find them.",
+      "Dual-clock conflicts longer than 24 hours",
+      "DUP-002 and DUP-003 have no time limit. The VHA pipeline removed only conflicts within 24 hours; longer ones, for example after travel across time zones, were neither removed nor flagged there and reached TIME-004, BIN-001 and VALUE-005.",
       "timestamp"
     ],
     [
