@@ -24,7 +24,8 @@ stopifnot(
 # Every published source the configuration cites must resolve in the registry.
 cited <- unique(c(
   unlist(lapply(basis$entries, `[[`, "external_source_ids"), use.names = FALSE),
-  unlist(lapply(devices$profiles, `[[`, "source_ids"), use.names = FALSE)
+  unlist(lapply(devices$profiles, `[[`, "source_ids"), use.names = FALSE),
+  unlist(devices$device_profile_registry$standards_alignment$source_ids, use.names = FALSE)
 ))
 unknown <- setdiff(cited, source_ids)
 if (length(unknown)) {

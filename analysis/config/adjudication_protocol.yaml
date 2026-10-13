@@ -3,7 +3,7 @@ protocol:
   version: "0.1.0"
   status: prespecified_not_executed
   last_reviewed: 2026-08-01
-  evidence_registry_version: "1.0.0"
+  evidence_registry_version: "1.1.0"
   intended_use: >-
     Evaluate reproducibility and bounded validity of ambiguous CGM quality
     findings without treating expert opinion as physiological ground truth.

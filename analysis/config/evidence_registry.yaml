@@ -1,12 +1,12 @@
 registry:
   id: cgm-evidence-registry
-  version: 1.0.0
+  version: 1.1.0
   purpose: 'Published sources cited by the dictionary: device documentation, clinical
     guidance, interoperability standards, and peer-reviewed methods and tools.'
-  currently_cited_note: Entries marked currently_cited false are not referenced by any
-    rule in rule_evidence_basis.yaml or by the code. They were carried over from the
-    project evidence registry and are kept for review; each may be cited by a future
-    rule or removed.
+  currently_cited_note: Every source listed here is cited by a rule in rule_evidence_basis.yaml,
+    by a device profile, by clinical_metrics.yaml, by the interoperability crosswalk, or
+    by the dictionary text. Sources that nothing cited were removed in version 1.1.0;
+    they remain in the repository history.
   evidence_classes:
     authoritative: Professional guidance, manufacturer documentation, regulatory documentation,
       or adopted technical specification.
@@ -21,16 +21,6 @@ sources:
   publisher: Diabetes Care
   year: 2017
   url: https://pubmed.ncbi.nlm.nih.gov/29162583/
-  last_verified: '2026-10-03'
-- id: CLIN-HYPO-EVENT-VALIDATION-2022
-  evidence_class: peer_reviewed
-  currently_cited: false
-  title: 'Continuous Glucose Monitoring (CGM) Readings During Patient-Reported Symptomatic Hypoglycemia:
-    Assessment of the Advanced Technologies and Treatments for Diabetes Consensus Definition
-    of CGM-Recorded Hypoglycemia'
-  publisher: Diabetes Technology and Therapeutics
-  year: 2022
-  url: https://pubmed.ncbi.nlm.nih.gov/34569821/
   last_verified: '2026-10-03'
 - id: CLIN-TIR-2019
   evidence_class: authoritative
@@ -94,29 +84,6 @@ sources:
   publisher: Dexcom
   url: https://dexcompdf.s3.us-west-2.amazonaws.com/en-us/G7-CGM-Users-Guide.pdf
   last_verified: '2026-10-03'
-- id: DEVICE-ABBOTT-FSL3-FDA
-  evidence_class: authoritative
-  currently_cited: false
-  title: FreeStyle Libre 3 Continuous Glucose Monitoring System FDA Decision Summary
-  publisher: US Food and Drug Administration
-  year: 2022
-  url: https://www.accessdata.fda.gov/cdrh_docs/reviews/K213996.pdf
-  last_verified: '2026-10-03'
-- id: DEVICE-MEDTRONIC-G4-USER
-  evidence_class: authoritative
-  currently_cited: false
-  title: Guardian 4 Sensor User Guide
-  publisher: Medtronic
-  year: 2025
-  url: https://www.medtronicdiabetes.com/sites/default/files/library/download-library/user-guides/Guardian_4_sensor_user_guide.pdf
-  last_verified: '2026-10-03'
-- id: DEVICE-MEDTRONIC-G4-CADENCE
-  evidence_class: authoritative
-  currently_cited: false
-  title: Guardian 4 smart CGM product information
-  publisher: Medtronic Diabetes Australia
-  url: https://www.medtronic-diabetes.com.au/products/g4system
-  last_verified: '2026-10-03'
 - id: DEVICE-DEXCOM-CLARITY-EXPORT
   evidence_class: authoritative
   title: Dexcom Clarity User Guide for Clinics - raw CSV export and report metric
@@ -124,16 +91,8 @@ sources:
   publisher: Dexcom
   url: https://productstore.clarity.dexcom.com/Documentation/en/Dexcom_Clarity_User_Guide_Clinic.pdf
   last_verified: '2026-10-03'
-- id: DEVICE-ABBOTT-LIBREVIEW-EXPORT
-  evidence_class: authoritative
-  currently_cited: false
-  title: FreeStyle Libre 3 raw glucose data download through LibreView
-  publisher: Abbott
-  url: https://www.support.freestyle.abbott/hc/en-us/articles/14806679954199-Can-I-download-my-data-with-the-FreeStyle-Libre-3-app
-  last_verified: '2026-10-03'
 - id: DEVICE-MEDTRONIC-CARELINK-CSV
   evidence_class: authoritative
-  currently_cited: false
   title: CareLink System User Guide - CSV fields, device-time changes, and report
     omissions
   publisher: Medtronic
@@ -208,23 +167,6 @@ sources:
   year: 2022
   url: https://pubmed.ncbi.nlm.nih.gov/36085641/
   last_verified: '2026-10-03'
-- id: SIGNAL-INTERFERENCE-G6-2025
-  evidence_class: peer_reviewed
-  currently_cited: false
-  title: Dynamic Interference Testing Results with the Dexcom G6 Continuous Glucose
-    Monitoring Device
-  publisher: Diabetes Technology and Obesity Medicine
-  year: 2025
-  url: https://doi.org/10.1089/dtom.2024.0009
-  last_verified: '2026-10-03'
-- id: DQ-SENSOR-SYSTEMATIC-2020
-  evidence_class: peer_reviewed
-  currently_cited: false
-  title: Sensor data quality - a systematic review
-  publisher: Journal of Big Data
-  year: 2020
-  url: https://doi.org/10.1186/s40537-020-0285-1
-  last_verified: '2026-10-03'
 - id: DQ-KAHN-2016
   evidence_class: peer_reviewed
   title: A Harmonized Data Quality Assessment Terminology and Framework for the Secondary Use
@@ -297,7 +239,6 @@ sources:
   last_verified: '2026-10-03'
 - id: MISSING-TWO-WEEK-PATTERNS-2023
   evidence_class: peer_reviewed
-  currently_cited: false
   title: Impact of Missing Data on the Accuracy of Glucose Metrics from Continuous
     Glucose Monitoring Assessed Over a 2-Week Period
   publisher: Diabetes Technology and Therapeutics
@@ -330,7 +271,7 @@ sources:
   last_verified: '2026-10-03'
 - id: MISSING-MCAR-COMMENT-2026
   evidence_class: peer_reviewed
-  currently_cited: false
+  publication_type: comment
   title: Comment on Kok et al. Impact of Missing Data and Monitoring Duration on Downstream
     Analyses in Continuous Glucose Monitoring
   publisher: Diabetes Care
@@ -419,15 +360,6 @@ sources:
   year: 2026
   url: https://docs.aireadi.org/docs/3/changelog
   last_verified: '2026-10-03'
-- id: COHORT-AIREADI-HEALTHSHEET-V3
-  evidence_class: authoritative
-  currently_cited: false
-  title: AI-READI version 3 healthsheet, cohort composition, modality availability,
-    and generalization limits
-  publisher: AI-READI
-  year: 2026
-  url: https://docs.aireadi.org/docs/3/dataset/healthsheet
-  last_verified: '2026-10-03'
 - id: COHORT-AIREADI-PROTOCOL-2025
   evidence_class: peer_reviewed
   title: Cross-sectional design and protocol for Artificial Intelligence Ready and
@@ -438,22 +370,6 @@ sources:
   last_verified: '2026-10-03'
   note: Cited in the manuscript as the AI-READI study protocol; not referenced by a
     dictionary rule.
-- id: GOV-AIREADI-LICENSE-V3
-  evidence_class: authoritative
-  currently_cited: false
-  title: AI-READI version 3 custom data usage license and FAQ
-  publisher: AI-READI
-  year: 2026
-  url: https://docs.aireadi.org/docs/3/preliminary/license
-  last_verified: '2026-10-03'
-- id: GOV-AIREADI-CONTROLLED-V3
-  evidence_class: authoritative
-  currently_cited: false
-  title: AI-READI version 3 controlled variables and access requirements
-  publisher: AI-READI
-  year: 2026
-  url: https://docs.aireadi.org/docs/3/controlled-variables
-  last_verified: '2026-10-03'
 - id: INTEROP-OPENMHEALTH
   evidence_class: authoritative
   title: Open mHealth legacy schemas and transition toward IEEE 1752.1 metadata
@@ -464,14 +380,12 @@ sources:
   last_verified: '2026-10-03'
 - id: INTEROP-FHIR-DEVICE-R5
   evidence_class: authoritative
-  currently_cited: false
   title: HL7 FHIR Device resource R5
   publisher: Health Level Seven International
   url: https://www.hl7.org/fhir/device.html
   last_verified: '2026-10-03'
 - id: INTEROP-IEEE-1752-1-2021
   evidence_class: authoritative
-  currently_cited: false
   title: IEEE 1752.1-2021 Standard for Open Mobile Health Data
   publisher: IEEE Standards Association
   year: 2021
@@ -479,20 +393,11 @@ sources:
   last_verified: '2026-10-03'
 - id: INTEROP-ISO-IEEE-11073-10425-2024
   evidence_class: authoritative
-  currently_cited: false
   title: ISO/IEEE 11073-10425:2024 Personal health device communication - Continuous
     glucose monitor
   publisher: International Organization for Standardization
   year: 2024
   url: https://www.iso.org/standard/88164.html
-  last_verified: '2026-10-03'
-- id: INTEROP-BLUETOOTH-CGMS-1.0.2
-  evidence_class: authoritative
-  currently_cited: false
-  title: Bluetooth Continuous Glucose Monitoring Service specification 1.0.2
-  publisher: Bluetooth SIG
-  version: 1.0.2
-  url: https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/CGMS_v1.0.2/out/en/index-en.html
   last_verified: '2026-10-03'
 - id: INTEROP-FRICTIONLESS-TABLE-SCHEMA
   evidence_class: authoritative
@@ -516,208 +421,13 @@ sources:
   url: https://www.hhs.gov/hipaa/for-professionals/special-topics/de-identification/index.html
   content_last_reviewed: '2025-02-03'
   last_verified: '2026-10-03'
-- id: AI-NIST-RMF-2023
-  evidence_class: authoritative
-  currently_cited: false
-  title: Artificial Intelligence Risk Management Framework (AI RMF 1.0)
-  publisher: National Institute of Standards and Technology
-  year: 2023
-  url: https://doi.org/10.6028/NIST.AI.100-1
-  last_verified: '2026-10-03'
-- id: AI-NIST-GENAI-2024
-  evidence_class: authoritative
-  currently_cited: false
-  title: Artificial Intelligence Risk Management Framework - Generative Artificial
-    Intelligence Profile
-  publisher: National Institute of Standards and Technology
-  year: 2024
-  url: https://doi.org/10.6028/NIST.AI.600-1
-  last_verified: '2026-10-03'
-- id: AGENT-CGM-2026
-  evidence_class: peer_reviewed
-  currently_cited: false
-  title: 'If Only My CGM Could Speak: A Privacy-Preserving Agent for Question Answering
-    over Continuous Glucose Data'
-  publisher: Findings of the Association for Computational Linguistics 2026
-  year: 2026
-  publication_status: Accepted; evidence inspected through the author preprint
-  url: https://arxiv.org/abs/2604.17133
-  last_verified: '2026-10-03'
-- id: JOURNAL-JAMIA-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: JAMIA instructions to authors
-  url: https://academic.oup.com/jamia/pages/General_Instructions
-  last_verified: '2026-08-02'
-- id: JOURNAL-JAMIAOPEN-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: JAMIA Open instructions to authors
-  url: https://academic.oup.com/jamiaopen/pages/General_Instructions
-  last_verified: '2026-10-03'
-- id: JOURNAL-JDST-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Journal of Diabetes Science and Technology submission guidelines
-  url: https://journals.sagepub.com/author-instructions/dst
-  last_verified: '2026-10-03'
-- id: JOURNAL-DTT-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Diabetes Technology and Therapeutics submission guidelines
-  url: https://journals.sagepub.com/author-instructions/DTT
-  last_verified: '2026-10-03'
-- id: JOURNAL-NPJDM-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: npj Digital Medicine aims and scope
-  url: https://www.nature.com/npjdigitalmed/aims
-  last_verified: '2026-10-03'
-- id: JOURNAL-JBI-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Journal of Biomedical Informatics guide for authors
-  publisher: Elsevier
-  year: 2026
-  url: https://www.sciencedirect.com/journal/journal-of-biomedical-informatics/publish/guide-for-authors
-  last_verified: '2026-08-02'
-- id: JOURNAL-JBI-SCOPE-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Journal of Biomedical Informatics aims and scope
-  publisher: Elsevier
-  year: 2026
-  url: https://www.sciencedirect.com/journal/journal-of-biomedical-informatics/about/aims-and-scope
-  last_verified: '2026-08-02'
-- id: REPRO-GITHUB-BRANCH-PROTECTION-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: GitHub documentation on protected branches and required reviews and checks
-  publisher: GitHub Docs
-  url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
-  last_verified: '2026-10-03'
-- id: REPRO-GITHUB-CITATION-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: GitHub documentation on CITATION files
-  publisher: GitHub Docs
-  url: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files
-  last_verified: '2026-10-03'
-- id: REPRO-ZENODO-GITHUB-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Zenodo documentation on GitHub software archiving
-  publisher: Zenodo
-  url: https://help.zenodo.org/docs/github/
-  last_verified: '2026-10-03'
-- id: REPRO-ZENODO-SOFTWARE-METADATA-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Zenodo documentation on describing software releases
-  publisher: Zenodo
-  url: https://help.zenodo.org/docs/github/describe-software/
-  last_verified: '2026-10-03'
-- id: REPRO-GITHUB-CHECKOUT-ACTION-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Official GitHub checkout action
-  publisher: GitHub
-  url: https://github.com/actions/checkout
-  last_verified: '2026-10-03'
-- id: REPRO-GITHUB-PYTHON-ACTION-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Official GitHub setup-python action
-  publisher: GitHub
-  url: https://github.com/actions/setup-python
-  last_verified: '2026-10-03'
-- id: REPRO-RLIB-ACTIONS-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: Official r-lib actions for R projects
-  publisher: r-lib
-  url: https://github.com/r-lib/actions
-  last_verified: '2026-10-03'
-- id: CLIN-IFCC-PERFORMANCE-2026
-  evidence_class: authoritative
-  currently_cited: false
-  title: 'Clinical assessment and acceptance criteria for continuous glucose monitoring (CGM)
-    system performance: A proposed guideline by the IFCC Working Group on CGM'
-  publisher: Clinica Chimica Acta
-  year: 2026
-  url: https://doi.org/10.1016/j.cca.2025.120728
-  last_verified: '2026-10-03'
-- id: CLIN-IFCC-COMPARATOR-2025
-  evidence_class: authoritative
-  currently_cited: false
-  title: Recommendations on the Collection of Comparator Measurement Data in the Performance
-    Evaluation of Continuous Glucose Monitoring Systems
-  publisher: Journal of Diabetes Science and Technology
-  year: 2025
-  url: https://doi.org/10.1177/19322968251336221
-  last_verified: '2026-10-03'
-- id: REPORT-RECORD-2015
-  evidence_class: authoritative
-  currently_cited: false
-  title: The REporting of studies Conducted using Observational Routinely-collected health Data
-    (RECORD) Statement
-  publisher: PLOS Medicine
-  year: 2015
-  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4595218/
-  last_verified: '2026-10-03'
-- id: REPORT-SAGER-2016
-  evidence_class: authoritative
-  currently_cited: false
-  title: 'Sex and Gender Equity in Research: rationale for the SAGER guidelines and
-    recommended use'
-  publisher: Research Integrity and Peer Review
-  year: 2016
-  url: https://doi.org/10.1186/s41073-016-0007-6
-  last_verified: '2026-10-03'
 - id: CGM-DATA-LOSS-DECISION-2024
   evidence_class: peer_reviewed
-  currently_cited: false
   title: 'Consequences of Data Loss on Clinical Decision-Making in Continuous Glucose
     Monitoring: Retrospective Cohort Study'
   publisher: Interactive Journal of Medical Research
   year: 2024
   url: https://doi.org/10.2196/50849
-  last_verified: '2026-10-03'
-- id: REPORT-GRRAS-2011
-  evidence_class: authoritative
-  currently_cited: false
-  title: Guidelines for Reporting Reliability and Agreement Studies (GRRAS) were proposed
-  publisher: Journal of Clinical Epidemiology
-  year: 2011
-  url: https://doi.org/10.1016/j.jclinepi.2010.03.002
-  last_verified: '2026-10-03'
-- id: REPORT-STARD-2015
-  evidence_class: authoritative
-  currently_cited: false
-  title: STARD 2015 - an updated list of essential items for reporting diagnostic
-    accuracy studies
-  publisher: BMJ
-  year: 2015
-  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4623764/
-  last_verified: '2026-10-03'
-- id: METHODS-GWET-AC1-2008
-  evidence_class: peer_reviewed
-  currently_cited: false
-  title: Computing inter-rater reliability and its variance in the presence of high
-    agreement
-  publisher: British Journal of Mathematical and Statistical Psychology
-  year: 2008
-  url: https://doi.org/10.1348/000711006X126600
-  last_verified: '2026-10-03'
-- id: CGM-EXPERT-LABEL-ABSTRACT-2026
-  evidence_class: peer_reviewed
-  currently_cited: false
-  publication_type: conference_abstract
-  title: '1962-P: Evaluation of Large Language Model Performance for Detecting Continuous Glucose
-    Monitoring Patterns against Triple-Labeled Expert Consensus'
-  publisher: Diabetes
-  year: 2026
-  url: https://diabetesjournals.org/diabetes/article/75/Supplement_1/1962-P/168040/1962-P-Evaluation-of-Large-Language-Model
   last_verified: '2026-10-03'
 - id: INTEROP-HL7-CGM-IG-2025
   evidence_class: authoritative
@@ -727,20 +437,4 @@ sources:
   url: https://hl7.org/fhir/uv/cgm/
   status_note: Trial-use FHIR R4 implementation guide at maturity level 2; it defines
     CGM exchange profiles and does not define research cleaning rules.
-  last_verified: '2026-10-03'
-- id: INTEROP-W3C-DQV-2016
-  evidence_class: authoritative
-  currently_cited: false
-  title: Data on the Web Best Practices - Data Quality Vocabulary
-  publisher: World Wide Web Consortium
-  year: 2016
-  url: https://www.w3.org/TR/vocab-dqv/
-  last_verified: '2026-10-03'
-- id: REPRO-ROCRATE-1-3
-  evidence_class: authoritative
-  currently_cited: false
-  title: RO-Crate Metadata Specification version 1.3
-  publisher: Research Object Crate community
-  year: 2025
-  url: https://www.researchobject.org/ro-crate/specification/1.3/
   last_verified: '2026-10-03'
