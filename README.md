@@ -92,7 +92,7 @@ To audit your own data, fill in a copy of
 `examples/synthetic_setup/analyst_intake.csv`, generate a profile with
 `analysis/scripts/generate_profile_from_intake.R`, review it, and run
 `analysis/scripts/audit_decide_clean.R` on it. The audit never modifies its
-input.
+input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
 
 ## Layout
 
@@ -108,7 +108,49 @@ input.
 | `analysis/R/` | The audit, cleaning-decision, and cleaning engine (see its README) |
 | `analysis/tests/` | Tests on synthetic and deterministic data |
 | `analysis/tool_audit/` | Synthetic test files and scripts for testing other CGM tools |
+| `.claude/agents/`, `.codex/agents/` | The optional assistant |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
+
+## Scripts behind the paper's analyses
+
+These scripts produced the paper's results. They run on data that this
+repository does not distribute: AI-READI under its data use agreement, and the
+public datasets from their distributors. The conversion and sensitivity
+scripts write participant-level intermediate files; write them to protected
+storage outside this repository (the `.gitignore` blocks Parquet files and
+`results/` folders). Only aggregate tables are reported in the paper.
+
+| Paper | Script |
+|---|---|
+| Supplement section 4: AI-READI conversion | `analysis/scripts/convert_aireadi_to_parquet.R` |
+| Supplement section 4: test with injected errors | `analysis/scripts/run_aireadi_benchmark.R` |
+| Supplement section 4: isolated Low and High readings (VALUE-005), COMPLETE-003 | `analysis/scripts/run_aireadi_priority_sensitivities.R` |
+| Section 5: public datasets (Table 1, Tables S4 and S5) | `analysis/scripts/profile_public_cgm_source.R`, `convert_public_cgm_datasets.R`, `run_reference_detectors_public.R`, `summarize_public_audit.py` |
+| Section 6: dropping Low and High readings (AI-READI) | `analysis/scripts/run_censor_mapping_sensitivity.R`, then `summarize_censored_handling_prespec.R` (derivation in `analysis/R/censored_handling_prespec.R`) |
+| Figure S2 | `analysis/scripts/draw_figure_s2_clock_conflict_example.R` (invented readings) |
+| Section 2: optional assistant | `.claude/agents/cgm-data-cleaner.md` (Claude Code), `.codex/agents/cgm-data-cleaner.toml` (Codex) |
+
+The VHA analyses ran inside the VA computing environment and are not included,
+nor is Figure 3, which combines AI-READI with VA results.
+
+Run order: a script listed later needs the output of an earlier one, except
+where noted.
+
+1. Public datasets: `profile_public_cgm_source.R` (one dataset at a time,
+   aggregate counts only; it informed the row selection written into the
+   converter and is not read by later scripts), then
+   `convert_public_cgm_datasets.R` (writes Parquet and a `dataset_profile.yaml`
+   per dataset), then, in either order, `audit_cgm.R` on each
+   `dataset_profile.yaml` and `run_reference_detectors_public.R` (both read
+   only the converter's output), then `summarize_public_audit.py` (reads both).
+2. AI-READI: `convert_aireadi_to_parquet.R`, then `run_aireadi_benchmark.R`
+   (independent of the rest) and `run_aireadi_priority_sensitivities.R`, then
+   `run_censor_mapping_sensitivity.R CONFIG RESULT_ROOT [PRIORITY_RESULT_ROOT]`
+   (it reads the priority run from its third argument, or from
+   `outputs.aireadi_priority_sensitivity_dir`), then
+   `summarize_censored_handling_prespec.R` on the folder that
+   `run_censor_mapping_sensitivity.R` wrote.
+3. Figure S2: `draw_figure_s2_clock_conflict_example.R` needs no data.
 
 ## Status of each rule
 
