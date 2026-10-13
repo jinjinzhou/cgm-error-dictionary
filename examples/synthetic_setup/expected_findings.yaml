@@ -1,4 +1,22 @@
 # Frozen independent answer key. The generator must not rewrite this file.
+#
+# deliberately_injected lists the nine errors written into the synthetic file.
+# rules lists every dictionary entry (all 34) with the result the audit must
+# give on this file, so a missed error, a false finding, a rule that starts
+# or stops running, and a change in coverage all fail the check
+# (03_run_and_verify_audit.R).
+# kind says why each result is expected:
+#   injected               finds one of the nine injected errors
+#   follows_from_injected  finds what an injected error implies (VALUE-005:
+#                          the injected Low and High readings are isolated)
+#   small_sample_signal    a descriptive signal of the small file, not an error
+#                          (COMPLETE-003: gap risk by UTC hour)
+#   no_finding             runs and finds nothing
+#   not_executed           does not run on this file (no code yet, checked
+#                          outside the audit, or a column or setting the file
+#                          lacks); the status reason in quality_summary.csv says which
+# Values are for the release the paper cites (main with the open pull
+# requests merged).
 generation_seed: 20260806
 source_rows: 141
 valid_participants: 3
@@ -13,39 +31,207 @@ deliberately_injected:
   out_of_bound_numeric_values: 2
   participant_gaps_over_15_minutes: 1
 rules:
+  FILE-001:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: full
+    finding_count: 0
+    affected_records: 0
+  FILE-002:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: full
+    finding_count: 0
+    affected_records: 0
+  FILE-003:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: partial
+    finding_count: 0
+    affected_records: 0
   ID-001:
+    kind: injected
     result_status: failed
+    execution_coverage: partial
     finding_count: 1
     affected_records: 1
+  ID-002:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
   TIME-001:
+    kind: injected
     result_status: failed
+    execution_coverage: full
     finding_count: 1
     affected_records: 1
+  TIME-002:
+    kind: not_executed
+    result_status: not_applicable
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  TIME-003:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: partial
+    finding_count: 0
+    affected_records: 0
   DUP-001:
+    kind: injected
     result_status: failed
+    execution_coverage: partial
     finding_count: 1
     affected_records: 1
+  DUP-002:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  DUP-003:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  DUP-004:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: full
+    finding_count: 0
+    affected_records: 0
   VALUE-001:
+    kind: injected
     result_status: failed
+    execution_coverage: partial
     finding_count: 1
     affected_records: 2
   VALUE-002:
+    kind: injected
     result_status: failed
+    execution_coverage: full
     finding_count: 1
     affected_records: 1
   VALUE-003:
+    kind: injected
     result_status: warning
+    execution_coverage: full
     finding_count: 2
     affected_records: 2
   VALUE-004:
+    kind: injected
     result_status: failed
+    execution_coverage: full
     finding_count: 2
     affected_records: 2
-  COMPLETE-001:
+  VALUE-005:
+    kind: follows_from_injected
     result_status: warning
+    execution_coverage: full
+    finding_count: 2
+    affected_records: 2
+  TIME-004:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: full
+    finding_count: 0
+    affected_records: 0
+  BIN-001:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: full
+    finding_count: 0
+    affected_records: 0
+  SIGNAL-001:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  SIGNAL-002:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  SIGNAL-003:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  COMPLETE-001:
+    kind: injected
+    result_status: warning
+    execution_coverage: full
     finding_count: 1
     affected_records: 1
-  ANALYSIS-003:
+  COMPLETE-002:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  COMPLETE-003:
+    kind: small_sample_signal
     result_status: warning
+    execution_coverage: partial
+    finding_count: 4
+    affected_records: 0
+  ANALYSIS-001:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  ANALYSIS-002:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  ANALYSIS-003:
+    kind: injected
+    result_status: warning
+    execution_coverage: partial
     finding_count: 2
     affected_records: 90
+  ANALYSIS-004:
+    kind: not_executed
+    result_status: not_applicable
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  ANALYSIS-005:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: partial
+    finding_count: 0
+    affected_records: 0
+  PROV-001:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: partial
+    finding_count: 0
+    affected_records: 0
+  PROV-002:
+    kind: no_finding
+    result_status: passed
+    execution_coverage: partial
+    finding_count: 0
+    affected_records: 0
+  PROV-003:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
+  PRIVACY-001:
+    kind: not_executed
+    result_status: skipped
+    execution_coverage: not_executed
+    finding_count: 0
+    affected_records: 0
