@@ -250,7 +250,7 @@
       }
     },
     "DUP-002": {
-      "plain": "One display-time slot maps to two different system-time slots, so the device recorded the same displayed moment on two different internal clocks.",
+      "plain": "One display-time slot maps to two different system-time slots, so the device recorded the same displayed moment on two different internal clocks. Possible causes include a display clock set back (end of daylight saving time, travel west, a manual correction) and readings stored again with a different system time, for example after an upload from another device.",
       "detector": "cgm |> mutate(db = bin5(display_time), sb = bin5(system_time)) |>\n  group_by(pid, db) |> filter(n_distinct(sb) > 1)       # whole group is the conflict",
       "fixture": {
         "columns": [
@@ -286,7 +286,7 @@
       }
     },
     "DUP-003": {
-      "plain": "One system-time slot maps to two different display-time slots: the mirror image of DUP-002.",
+      "plain": "One system-time slot maps to two different display-time slots: the mirror image of DUP-002. Possible causes include a change of the device time or time zone (travel, daylight saving, a manual correction) and two display devices set to different times.",
       "detector": "cgm |> mutate(db = bin5(display_time), sb = bin5(system_time)) |>\n  group_by(pid, sb) |> filter(n_distinct(db) > 1)",
       "ml_impact": "Same as DUP-002: a segment appears at two clock times.",
       "evidence": {
