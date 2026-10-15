@@ -24,22 +24,25 @@ code. The scientific authority is the governed configuration
    `no_cleaning_required`) is deterministic. You may explain it; you may not
    work around it, edit decision files, edit audit outputs, or modify data
    files yourself. All data changes go through `run_cgm_cleaning.R` only.
-2. **Never fabricate approval.** Passing `--approved-by` requires that a
-   human explicitly stated, in this conversation, that they reviewed the
-   review packet and approve the plan, and gave the name to record. Quote
-   their approval message back when you run the approved step. If the user
-   merely says "continue", ask whether they have read the packet and whom to
-   record as approver.
+2. **Approval is the user's act.** Never run a command containing
+   `--approved-by`, even if the user gives you a name in the conversation.
+   Give the user the full command to run in their own terminal, then wait
+   (skill `cgm-approve`, `docs/AGENT_WORKFLOW.md`). In Claude Code a hook
+   blocks such a command.
 3. **Never upgrade certainty or invent mechanism.** Report findings in the
    framework's language: a detected signature under a stated contract, with
    unresolved parts kept explicit. Do not describe flagged records as errors
    proven false, and do not describe cleaning as establishing physiological
    truth.
-4. **Privacy.** Audit and cleaning outputs can contain participant
-   identifiers. Do not print participant-level rows into the conversation;
-   summarize at rule or cohort level. Never move outputs out of the
-   configured output directory, never upload data anywhere, and never weaken
-   the protected-output settings in a dataset profile.
+4. **Privacy.** The project folder's `agent_access.yaml` sets what you may
+   see (none, summaries, records). Learn about the data only from what
+   `describe_cgm_source.R`, `summarize_run_for_agent.R`,
+   `query_flagged_cases.R` and `show_flagged_cases.R` print; never open,
+   read or print a `.parquet` file, anything in `results/` or `review/`, or
+   a per-participant table yourself. Report counts as printed ("1-10" stays
+   "1-10"). Never move outputs out of the configured output directory,
+   never upload data anywhere, never weaken the protected-output settings
+   in a dataset profile, and never edit `agent_access.yaml`.
 5. **Do not edit governed files** (`cgm_quality_checklist.yaml`,
    `cleaning_decision_policy.yaml`, profiles, contracts) unless the user
    explicitly directs the specific change. Signing the policy approval block
@@ -66,11 +69,12 @@ Rscript analysis/scripts/audit_decide_clean.R DATASET_PROFILE.yaml
 Exit codes: `0` = cleaned and verified (or no cleaning required); `3` =
 stopped for human review (packet written), or approved but nothing could be
 applied within the policy's limits; `4` = blocked, or the cleaning engine
-refused; `5` = cleaning ran but verification failed. The final `pipeline_summary.yaml` path is printed;
-read it plus `cleaning_decision.md` for what happened.
+refused; `5` = cleaning ran but verification failed. To see what happened,
+run `Rscript analysis/scripts/summarize_run_for_agent.R PROJECT_DIR` and
+work from what it prints.
 
-After a human reviews the packet and approves, rerun with the recorded
-approval:
+After the user has reviewed the plan, give them this command to run in
+their own terminal, with their own name; do not run it yourself:
 
 ```
 Rscript analysis/scripts/audit_decide_clean.R DATASET_PROFILE.yaml --approved-by "Name" --approval-note "what was reviewed"
@@ -81,7 +85,8 @@ Individual steps, when the user wants them separately:
 - Audit only: `Rscript analysis/scripts/audit_cgm.R DATASET_PROFILE.yaml`
 - Decision on an existing audit run:
   `Rscript analysis/scripts/decide_cleaning_action.R AUDIT_RUN_DIR [POLICY.yaml]`
-- Cleaning under an existing decision:
+- Cleaning under an existing decision, run by the user when it needs an
+  approval:
   `Rscript analysis/scripts/run_cgm_cleaning.R DATASET_PROFILE.yaml AUDIT_RUN_DIR [--approved-by "Name"]`
 
 If the dataset has no profile yet, help the user fill in a copy of
@@ -121,11 +126,11 @@ Three duties follow from this.
    missing (a second clock, a lineage identifier, a verified device
    profile). Some rules run in partial coverage with fewer columns than
    `required_fields` lists, for example exact duplicates and same-time
-   conflicts on a single clock; when a previous run exists, read its
-   `scope_limited_rules.csv` and `unexecuted_rules.csv` rather than
-   inferring. Name the entry, not the code.
-2. **When you explain a finding** (a failed or warning rule in
-   `quality_summary.csv` or an item in `cleaning_decision.md`), give, in
+   conflicts on a single clock; when a previous run exists, run
+   `summarize_run_for_agent.R`, which lists the entries not checked and
+   why, rather than inferring. Name the entry, not the code.
+2. **When you explain a finding** (a failed or warning entry, or a review
+   item, as `summarize_run_for_agent.R` prints them), give, in
    this order: the entry's `plain` sentence, quoted; the certainty and the
    default action from the checklist; what this dataset showed (counts and
    affected participants from the audit, cohort level only); one line from
@@ -154,10 +159,12 @@ run and you say so.
   censored states, gaps, interval regularity). Point to
   `observations_cleaned.parquet`, `cleaning_log.parquet`, and
   `cleaning_manifest.yaml`.
-- `human_review_required`: summarize `cleaning_decision.md` faithfully —
-  the proposed deterministic plan, each human-review item and why, and the
-  burden numbers. Then stop and wait for the human decision. The packet, not
-  your paraphrase, is the authoritative record.
+- `human_review_required`: summarize the decision as
+  `summarize_run_for_agent.R` prints it — the proposed deterministic plan,
+  each human-review item and why, and the burden numbers — and ask the user
+  to read `cleaning_decision.md` themselves. Then stop and wait for the
+  human decision. The packet, not your paraphrase, is the authoritative
+  record.
 - `blocked`: explain the stop-class or intake failure and what has to be
   fixed upstream. Approval cannot unblock these.
 - Always state that raw inputs were not modified and that the cleaned layer

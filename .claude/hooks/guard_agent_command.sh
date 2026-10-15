@@ -1,0 +1,42 @@
+#!/bin/sh
+# PreToolUse hook for the Bash tool (registered in .claude/settings.json).
+# Claude Code passes the tool call as JSON on standard input. Exit 2 blocks
+# the command and shows the message to the agent. See docs/AGENT_WORKFLOW.md.
+#
+# 1. Approval is the user's act: any command containing --approved-by is
+#    blocked; the agent gives the command to the user to run in a terminal.
+# 2. Only the user changes agent_access.yaml.
+# 3. Data and result files are read only through the project's scripts
+#    (Rscript analysis/scripts/NAME.R ...), which print what the access level
+#    allows. A command that names such files any other way is blocked.
+# This is a barrier for an agent that follows its instructions, not a
+# security boundary: see the limits in docs/AGENT_WORKFLOW.md.
+
+input=$(cat)
+
+block() {
+  printf '%s\n' "$1" >&2
+  exit 2
+}
+
+case "$input" in
+  *--approved-by*)
+    block "Blocked: approval is the user's act. Do not run commands containing --approved-by. Give the user the full command to run in their own terminal, then wait (skill cgm-approve)." ;;
+esac
+
+if printf '%s' "$input" | grep -q 'agent_access\.yaml' &&
+   printf '%s' "$input" | grep -Eq '(>|sed |tee |cp |mv |rm |perl |python|Rscript -e|write|truncate|ed )'; then
+  block "Blocked: only the user changes agent_access.yaml. Ask them to edit it."
+fi
+
+# A single call of a project script, with nothing chained after it.
+pure_script=0
+if printf '%s' "$input" | grep -Eq '"command"[[:space:]]*:[[:space:]]*"Rscript analysis/scripts/[A-Za-z0-9_]+\.R[^"]*"' &&
+   ! printf '%s' "$input" | grep -Eq '(&&|;|\|\||\||`|\$\(|>)'; then
+  pure_script=1
+fi
+if [ "$pure_script" -eq 0 ] &&
+   printf '%s' "$input" | grep -Eq '\.parquet|results/|review/cases_|source_description\.yaml|participant_burden|cleaning_decision|quality_issues|quality_summary|quality_report|cleaning_report|cleaning_manifest|pipeline_summary|cleaning_log'; then
+  block "Blocked: data and result files are read only through the project scripts (summarize_run_for_agent.R, query_flagged_cases.R, show_flagged_cases.R, describe_cgm_source.R), which print what agent_access.yaml allows."
+fi
+exit 0

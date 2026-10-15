@@ -4,6 +4,9 @@ This guide takes a CGM dataset from a file to an audit report and, if you
 approve, a cleaned copy. Nothing in this repository ever changes your input
 file. Allow about 30 minutes the first time.
 
+To do the same in a conversation with a coding agent (Claude Code or
+Codex), see `AGENT_WORKFLOW.md`.
+
 ## 0. Install
 
 ```bash
