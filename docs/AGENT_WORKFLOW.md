@@ -63,6 +63,8 @@ Rscript analysis/scripts/audit_decide_clean.R PATH/TO/dataset_profile.generated.
   --approved-by "Your Name" --approval-note "Read the review packet on DATE"
 ```
 
+Run it in a separate terminal window, not in the agent's conversation box:
+text typed there is a message to the agent, which will not run it.
 The agent prepares this command with the paths filled in and tells you what
 it will do. It does not run it: in Claude Code, a hook blocks any command the
 agent runs that contains `--approved-by`. The command reruns the audit,

@@ -27,11 +27,14 @@ Both must end with "passed". Start the tool from `REPO` for the whole test.
 The project folders below (`~/cgm_agent_walkthrough/...`) are examples; any
 folder outside the repository works.
 
-**Commands you run yourself.** Some steps ask you, not the agent, to run a
-command (creating the test data, the approval). Run them in a separate
-terminal window, or, in Claude Code, type them in the conversation box
-with `!` in front: `! Rscript ...` runs as you. Without the `!`, what you
-type is a message to the agent, and the agent will refuse to run it.
+**Commands you run yourself.** Two steps ask you, not the agent, to run a
+command: creating the test data (part 1) and the approval (part 7). Text
+you type in the tool's conversation box is a message to the agent, not a
+command, and the agent will refuse to run these two. Run the approval in a
+separate terminal window, so that it is recorded as typed in a terminal.
+The test data you can create in a terminal window too, or, in Claude Code,
+by typing the command in the conversation box with `!` in front
+(`! Rscript ...`), which runs it as you.
 
 ## 1. Start
 
