@@ -14,14 +14,19 @@ something leaked.
 
 ## 0. Prepare (in your own terminal)
 
+Use a checkout of the branch `feat/agent-guided-workflow`, for example a
+separate worktree so your main checkout stays where it is:
+
 ```bash
 cd REPO
-git switch feat/agent-guided-workflow
+git worktree add ~/cgm_agent_branch_worktree feat/agent-guided-workflow
+cd ~/cgm_agent_branch_worktree
 Rscript analysis/tests/agent_config_test.R
 Rscript analysis/tests/agent_workflow_test.R
 ```
 
-Both tests must end with "passed". Stay on this branch for the whole test.
+Both tests must end with "passed". Run the tool from that folder for the
+whole test, and run the commands below from there too.
 
 ## 1. Start
 
