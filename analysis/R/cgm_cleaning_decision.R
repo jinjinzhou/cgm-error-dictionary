@@ -359,7 +359,15 @@ evaluate_cleaning_decision <- function(audit, policy, checklist) {
         ),
         nrow(over), burden$max_participant_excluded_record_pct
       ), details = sprintf(
-        "%s: %.1f%%", over$patient_id, over$estimated_excluded_pct
+        # Identifiers stay out of the review packet, which people read, quote
+        # and share; the per-participant estimates are in a separate file.
+        paste0(
+          "%d participant(s) over the limit; their estimated shares are in ",
+          "cleaning_decision_participant_burden.csv (column ",
+          "estimated_excluded_pct), which names participants and stays in ",
+          "protected storage."
+        ),
+        nrow(over)
       ))
     }
   }

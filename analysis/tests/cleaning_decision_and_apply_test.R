@@ -253,6 +253,32 @@ burden_reasons <- vapply(
   dense_decision$human_review_items, `[[`, character(1), "rule_id"
 )
 stopifnot("BURDEN" %in% burden_reasons)
+# The review packet names no participant. A strict participant limit, on a
+# copy of the audit run, makes the per-participant burden item appear; its
+# estimates must be only in cleaning_decision_participant_burden.csv.
+strict_policy <- yaml::read_yaml(signed_policy_path)
+strict_policy$burden_limits$max_participant_excluded_record_pct <- 1
+strict_policy_path <- file.path(test_root, "strict_participant_policy.yaml")
+yaml::write_yaml(strict_policy, strict_policy_path)
+strict_run <- file.path(test_root, "strict_run")
+dir.create(strict_run)
+invisible(file.copy(list.files(dense_run, full.names = TRUE), strict_run, recursive = TRUE))
+invisible(run_script("decide_cleaning_action.R", c(strict_run, strict_policy_path)))
+strict_decision <- yaml::read_yaml(file.path(strict_run, "cleaning_decision.yaml"))
+participant_item <- Filter(
+  function(item) identical(item$rule_id, "BURDEN") &&
+    grepl("participant", item$reason),
+  strict_decision$human_review_items
+)
+stopifnot(length(participant_item) == 1L)
+packet_text <- c(
+  readLines(file.path(strict_run, "cleaning_decision.md")),
+  readLines(file.path(strict_run, "cleaning_decision.yaml"))
+)
+stopifnot(!any(grepl("TST00[0-9]", packet_text)))
+stopifnot(any(grepl("cleaning_decision_participant_burden.csv", packet_text, fixed = TRUE)))
+burden_csv <- fread(file.path(strict_run, "cleaning_decision_participant_burden.csv"))
+stopifnot(any(grepl("^TST00[0-9]$", burden_csv$patient_id)))
 refused <- run_script(
   "run_cgm_cleaning.R",
   c(dense$profile_path, dense_run, "--policy", signed_policy_path)

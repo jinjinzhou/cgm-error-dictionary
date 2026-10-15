@@ -189,7 +189,8 @@ if (nrow(over_limit) && !nzchar(approved_by)) {
         burden_limit, "% participant burden limit. The decision estimate did ",
         "not anticipate this; human review is required."
       ),
-      participants_over_limit = as.list(over_limit$patient_id)
+      participants_over_limit = nrow(over_limit),
+      participant_file = "participant_burden_at_stop.csv"
     ),
     file.path(output_directory, "cleaning_manifest.yaml")
   )
