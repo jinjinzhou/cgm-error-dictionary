@@ -33,6 +33,10 @@ check <- function(label, ok) {
 ids <- sprintf("ZQX-PRIVATE-%02d", 1:12)
 planted_date <- "2031-07-04"
 id_pattern <- "ZQX-PRIVATE"
+# The row count (3,603), not the same digits inside a time stamp or a
+# temporary folder name in a printed path.
+row_count_pattern <- "(?<![0-9A-Za-z])3,?603(?![0-9A-Za-z])"
+has_row_count <- function(text) grepl(row_count_pattern, text, perl = TRUE)
 no_leak <- function(text) !grepl(id_pattern, text) && !grepl(planted_date, text, fixed = TRUE)
 
 make_data <- function(path) {
@@ -103,8 +107,8 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   r <- run("run_for_agent.R", c(project, "profile"))
   check("profile generated through run_for_agent.R", r$status == 0 &&
           file.exists(file.path(project, "dataset_profile.generated.yaml")))
-  check("level none: the generator's counts stay in the log", !grepl("3,?603", r$text) &&
-          grepl("3,?603", paste(readLines(list.files(file.path(project, "agent_logs"), full.names = TRUE)[[1]]), collapse = "\n")))
+  check("level none: the generator's counts stay in the log", !has_row_count(r$text) &&
+          has_row_count(paste(readLines(list.files(file.path(project, "agent_logs"), full.names = TRUE)[[1]]), collapse = "\n")))
   profile_path <- file.path(project, "dataset_profile.generated.yaml")
   profile <- yaml::read_yaml(profile_path)
   profile$execution$engine <- engine
@@ -122,7 +126,7 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   if (r$status != 3) cat(tail(strsplit(r$text, "\n")[[1]], 25), sep = "\n")
   check("stops for human review (exit 3)", r$status == 3)
   check("level none: the audit's console counts stay in the log",
-        !grepl("Issue rows|Valid participants|3,?603", r$text) && no_leak(r$text))
+        !grepl("Issue rows|Valid participants", r$text) && !has_row_count(r$text) && no_leak(r$text))
   check("run_for_agent.R refuses anything but profile or audit",
         run("run_for_agent.R", c(project, "audit", "--approved-by", "X"))$status != 0)
   check("level none: exit status shown, no counts or entries",
@@ -170,6 +174,11 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   r <- run("summarize_run_for_agent.R", project)
   check("cleaning summary shown without identifiers",
         grepl("## Cleaning", r$text) && grepl("Approval typed in a terminal: no", r$text) && no_leak(r$text))
+  # 3 duplicates and 12 out-of-range readings excluded: the total (15) or the
+  # retained count would reveal the hidden 3, so both are withheld.
+  check("totals that would reveal a hidden count are withheld",
+        grepl("retained: withheld", r$text) && grepl("excluded: withheld", r$text) &&
+          !grepl("3,?588|excluded: 15", r$text))
   unlink(project, recursive = TRUE)
 }
 

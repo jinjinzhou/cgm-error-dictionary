@@ -140,12 +140,22 @@ if (cleaning_matches) {
   r <- manifest$reconciliation
   lines <- c(lines, "", "## Cleaning", paste0("Status: ", manifest$status %||% "NA"))
   if (!is.null(r)) {
+    parts <- r$per_rule_primary_attribution %||% list()
+    part_counts <- vapply(parts, function(x) as.numeric(x$excluded_records %||% 0), numeric(1))
+    excluded <- as.numeric(r$rows_excluded %||% 0)
+    # A count below min_cell is hidden, and so are the totals it could be
+    # worked out from: rows in - retained = excluded, and excluded minus the
+    # other entries gives the hidden entry.
+    small <- function(x) x > 0 & x < k
+    hide_totals <- small(excluded) || any(small(part_counts))
+    withheld <- paste0("withheld (it would reveal a count below ", k, ")")
     lines <- c(lines,
-      paste0("Rows in: ", suppress_count(r$rows_in, k), "; retained: ", suppress_count(r$rows_retained, k),
-             "; excluded: ", suppress_count(r$rows_excluded, k),
+      paste0("Rows in: ", suppress_count(r$rows_in, k),
+             "; retained: ", if (hide_totals) withheld else suppress_count(r$rows_retained, k),
+             "; excluded: ", if (hide_totals) withheld else suppress_count(excluded, k),
              "; standardized: ", suppress_count(r$rows_standardized, k)),
       "Excluded, by the first entry that matched:",
-      vapply(r$per_rule_primary_attribution %||% list(), function(x)
+      vapply(parts, function(x)
         sprintf("- %s: %s", x$rule_id, suppress_count(x$excluded_records, k)), character(1)))
   }
   if (!is.null(manifest$participants_over_limit)) {

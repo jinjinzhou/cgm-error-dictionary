@@ -66,6 +66,12 @@ if (nzchar(Sys.which("sh"))) {
   check("hook blocks a script chained with a read", status("Rscript analysis/scripts/summarize_run_for_agent.R /p && head /p/cgm.parquet") == 2L)
   check("hook blocks changing agent_access.yaml", status("sed -i s/none/records/ /p/agent_access.yaml") == 2L)
   check("hook allows ordinary commands", status("git status") == 0L)
+  check("hook allows reading the repository's cleaning policy",
+        status("cat analysis/config/cleaning_decision_policy.yaml") == 0L)
+  check("hook blocks a result file reached through analysis/config/..",
+        status("cat analysis/config/../../p/results/run/cleaning_decision.md") == 2L)
+  check("hook blocks a result file named next to a config file",
+        status("cat analysis/config/cleaning_decision_policy.yaml /p/results/run/cleaning_decision.md") == 2L)
 } else {
   cat("  (sh not found: hook checks skipped)\n")
 }

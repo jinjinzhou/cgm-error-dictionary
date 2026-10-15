@@ -41,8 +41,13 @@ if printf '%s' "$input" | grep -Eq '"command"[[:space:]]*:[[:space:]]*"Rscript a
    ! printf '%s' "$input" | grep -Eq '(&&|;|\|\||\||`|\$\(|>)'; then
   pure_script=1
 fi
+# The repository's own configuration (analysis/config/cleaning_decision_policy.yaml,
+# say) holds no data; its names are removed before matching the result names.
+# Only plain file names are removed, so a path that climbs out of
+# analysis/config/ with .. is still matched.
+scrubbed=$(printf '%s' "$input" | sed -E 's#analysis/config/([A-Za-z0-9_-]+/)?[A-Za-z0-9_-]+\.(yaml|yml|json|csv|md)##g')
 if [ "$pure_script" -eq 0 ] &&
-   printf '%s' "$input" | grep -Eq '\.parquet|results/|review/cases_|source_description\.yaml|participant_burden|cleaning_decision|quality_issues|quality_summary|quality_report|cleaning_report|cleaning_manifest|pipeline_summary|cleaning_log|intake_review|schema_inventory|agent_logs'; then
+   printf '%s' "$scrubbed" | grep -Eq '\.parquet|results/|review/cases_|source_description\.yaml|participant_burden|cleaning_decision|quality_issues|quality_summary|quality_report|cleaning_report|cleaning_manifest|pipeline_summary|cleaning_log|intake_review|schema_inventory|agent_logs'; then
   block "Blocked: data and result files are read only through the project scripts (summarize_run_for_agent.R, query_flagged_cases.R, show_flagged_cases.R, describe_cgm_source.R), which print what agent_access.yaml allows."
 fi
 exit 0
