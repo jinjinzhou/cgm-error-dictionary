@@ -1,0 +1,90 @@
+#!/usr/bin/env Rscript
+
+# Step 4 of the agent-guided workflow (docs/AGENT_WORKFLOW.md): answer
+# questions about the findings of the latest audit with counts only.
+#
+# Usage:
+#   Rscript analysis/scripts/query_flagged_cases.R PROJECT_DIR [--rule RULE_ID]
+#
+# Without --rule: for each entry with findings, the numbers of findings,
+# readings and participants.
+# With --rule: how the findings spread over participants (how many
+# participants have 1, 2-5, 6-20, 21-100 or more than 100 findings), the
+# readings involved, the hour of day (UTC) of the findings, and, where the
+# finding records a numeric value, its 1st, 50th and 99th percentiles.
+#
+# Counts from 1 to min_cell - 1 are shown as a band; percentiles need at
+# least min_cell values. Nothing is printed at access level none.
+
+script_argument <- grep("^--file=", commandArgs(), value = TRUE)
+script_path <- sub("^--file=", "", script_argument[[1]])
+analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
+source(file.path(analysis_root, "R", "agent_view.R"))
+suppressPackageStartupMessages({library(arrow); library(data.table)})
+
+parsed <- parse_agent_arguments(commandArgs(trailingOnly = TRUE), "--rule")
+if (length(parsed$positional) != 1L) {
+  stop("Usage: Rscript analysis/scripts/query_flagged_cases.R PROJECT_DIR [--rule RULE_ID]", call. = FALSE)
+}
+project_dir <- normalizePath(path.expand(parsed$positional[[1]]), mustWork = TRUE)
+access <- read_agent_access(project_dir)
+k <- access$min_cell
+runs <- locate_project_runs(project_dir)
+header <- agent_header(access, "Findings, counted")
+if (!agent_may_see_summaries(access)) {
+  emit(c(header, paste0(
+    "Counts are not shown at this level. To look at cases yourself, run ",
+    "show_flagged_cases.R, or open quality_issues.parquet in the latest audit folder."
+  )))
+  quit(save = "no")
+}
+if (is.null(runs$audit)) {
+  emit(c(header, "No audit has been run in this project yet."))
+  quit(save = "no", status = 1L)
+}
+issues <- as.data.table(read_parquet(file.path(runs$audit, "quality_issues.parquet")))
+has_participant <- !is.na(issues$patient_id) & nzchar(issues$patient_id)
+
+if (is.null(parsed$options$rule)) {
+  by_rule <- issues[, .(findings = .N, readings = sum(affected_record_count, na.rm = TRUE),
+                        participants = uniqueN(patient_id[!is.na(patient_id) & nzchar(patient_id)])),
+                    by = rule_id][order(rule_id)]
+  emit(c(header, "", "| Entry | Findings | Readings | Participants |", "|---|---:|---:|---:|",
+    sprintf("| %s | %s | %s | %s |", by_rule$rule_id, suppress_count(by_rule$findings, k),
+            suppress_count(by_rule$readings, k), suppress_count(by_rule$participants, k))))
+  quit(save = "no")
+}
+
+rule <- toupper(parsed$options$rule)
+x <- issues[rule_id == rule]
+if (!nrow(x)) {
+  emit(c(header, paste0("The latest audit has no finding of ", rule, ".")))
+  quit(save = "no")
+}
+per_participant <- x[!is.na(patient_id) & nzchar(patient_id), .N, by = patient_id]$N
+bands <- cut(per_participant, c(0, 1, 5, 20, 100, Inf),
+             labels = c("1", "2-5", "6-20", "21-100", "more than 100"))
+band_counts <- table(factor(bands, levels = levels(bands)))
+out <- c(header, "", paste0("## ", rule),
+  paste0("Findings: ", suppress_count(nrow(x), k),
+         "; readings involved: ", suppress_count(sum(x$affected_record_count, na.rm = TRUE), k),
+         "; participants: ", suppress_count(length(per_participant), k)),
+  paste0("Scope of the findings: ", paste(unique(x$scope), collapse = ", ")),
+  "", "Participants by number of findings:",
+  sprintf("- %s finding(s): %s participants", names(band_counts), suppress_count(as.numeric(band_counts), k)))
+hours <- as.integer(format(x$timestamp[!is.na(x$timestamp)], "%H", tz = "UTC"))
+if (length(hours)) {
+  hour_counts <- table(factor(hours, levels = 0:23))
+  out <- c(out, "", "Findings by hour of day (UTC):",
+    paste(sprintf("%02d:%s", 0:23, suppress_count(as.numeric(hour_counts), k)), collapse = "  "))
+}
+values <- suppressWarnings(as.numeric(x$original_value))
+values <- values[is.finite(values)]
+if (length(values) >= k) {
+  q <- stats::quantile(values, c(0.01, 0.5, 0.99), names = FALSE)
+  out <- c(out, "", sprintf("Recorded values: 1st percentile %.1f, median %.1f, 99th percentile %.1f (%s values)",
+                            q[[1]], q[[2]], q[[3]], suppress_count(length(values), k)))
+} else if (length(values)) {
+  out <- c(out, "", "Recorded values: fewer than min_cell numeric values; not summarized.")
+}
+emit(out)

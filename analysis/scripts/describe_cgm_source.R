@@ -1,0 +1,183 @@
+#!/usr/bin/env Rscript
+
+# Step 2 of the agent-guided workflow (docs/AGENT_WORKFLOW.md): describe the
+# shape of each column of a CGM Parquet source, so that the intake can be
+# filled in without anyone reading individual records.
+#
+# Usage:
+#   Rscript analysis/scripts/describe_cgm_source.R PROJECT_DIR [--input PATH] [--max-rows N]
+#
+# The input is --input, else the intake's input_path answer, else the
+# .parquet files directly in PROJECT_DIR. At most --max-rows rows (default
+# 1,000,000) are read, from the first files in name order; the row count
+# comes from the file footers.
+#
+# Writes PROJECT_DIR/source_description.yaml. Per column: type, share
+# missing, number of distinct values as a band, and
+#   numbers (or text that is mostly numbers): 1st, 50th, 99th percentiles
+#   dates and times written as text: the shapes, digits shown as 9
+#   short codes without digits (for example Low, High): the codes that
+#     appear at least min_cell times, with counts
+# Never written: values of columns that look like identifiers, any single
+# value or timestamp, any count from 1 to min_cell - 1.
+#
+# What is printed depends on PROJECT_DIR/agent_access.yaml: at level none,
+# only the name of the file to open; otherwise the description itself.
+
+script_argument <- grep("^--file=", commandArgs(), value = TRUE)
+script_path <- sub("^--file=", "", script_argument[[1]])
+analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
+source(file.path(analysis_root, "R", "agent_view.R"))
+suppressPackageStartupMessages({library(arrow); library(data.table)})
+
+parsed <- parse_agent_arguments(commandArgs(trailingOnly = TRUE), c("--input", "--max-rows"))
+positional <- parsed$positional
+if (length(positional) != 1L) {
+  stop("Usage: Rscript analysis/scripts/describe_cgm_source.R PROJECT_DIR [--input PATH] [--max-rows N]",
+       call. = FALSE)
+}
+project_dir <- normalizePath(path.expand(positional[[1]]), mustWork = TRUE)
+max_rows <- as.numeric(parsed$options[["max-rows"]] %||% "1000000")
+access <- read_agent_access(project_dir)
+min_cell <- access$min_cell
+
+# --- Locate the input -------------------------------------------------------
+input <- parsed$options[["input"]]
+if (is.null(input)) {
+  intake_path <- file.path(project_dir, "analyst_intake.csv")
+  if (file.exists(intake_path)) {
+    intake <- utils::read.csv(intake_path, stringsAsFactors = FALSE)
+    answer <- trimws(intake$answer[intake$field == "input_path"])
+    if (length(answer) && nzchar(answer)) input <- answer
+  }
+}
+if (!is.null(input) && !grepl("^(/|~|[A-Za-z]:)", input)) input <- file.path(project_dir, input)
+files <- if (is.null(input)) {
+  list.files(project_dir, pattern = "[.]parquet$", full.names = TRUE)
+} else if (dir.exists(path.expand(input))) {
+  sort(list.files(path.expand(input), pattern = "[.]parquet$", full.names = TRUE, recursive = TRUE))
+} else path.expand(input)
+files <- files[file.exists(files)]
+if (!length(files)) {
+  emit(c(agent_header(access, "Source description"),
+         "No Parquet file found. Put the data in the project folder, or give --input PATH."))
+  quit(save = "no", status = 1L)
+}
+
+total_rows <- sum(vapply(files, function(f) {
+  as.numeric(arrow::ParquetFileReader$create(f)$num_rows)
+}, numeric(1)))
+parts <- list(); taken <- 0
+for (f in files) {
+  if (taken >= max_rows) break
+  part <- as.data.table(arrow::read_parquet(f))
+  if (nrow(part) > max_rows - taken) part <- part[seq_len(max_rows - taken)]
+  parts[[length(parts) + 1L]] <- part
+  taken <- taken + nrow(part)
+}
+data <- rbindlist(parts, use.names = TRUE, fill = TRUE)
+rm(parts)
+
+# --- Describe each column ---------------------------------------------------
+distinct_band <- function(n) {
+  if (n <= 1) "1" else if (n <= 10) "2-10" else if (n <= 100) "11-100" else
+    if (n <= 10000) "101-10,000" else "more than 10,000"
+}
+quantiles <- function(x) {
+  x <- x[is.finite(x)]
+  if (length(x) < min_cell) return("suppressed (fewer than min_cell values)")
+  q <- stats::quantile(x, c(0.01, 0.5, 0.99), names = FALSE, type = 7)
+  list(p1 = round(q[[1]], 1), p50 = round(q[[2]], 1), p99 = round(q[[3]], 1))
+}
+date_pattern <- "^\\s*[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4}"
+code_table <- function(values) {
+  values <- values[!is.na(values) & nzchar(trimws(values))]
+  counts <- sort(table(values), decreasing = TRUE)
+  showable <- names(counts)[is_showable_code(names(counts)) & counts >= min_cell]
+  shown <- stats::setNames(as.list(suppress_count(counts[showable], min_cell)), showable)
+  list(codes = shown, other_distinct_values_not_shown = distinct_band(length(counts) - length(showable)))
+}
+
+describe_column <- function(name, x) {
+  n <- length(x)
+  out <- list(
+    name = name,
+    type = paste(class(x), collapse = "/"),
+    missing_share = if (n) round(mean(is.na(x) | (is.character(x) & !nzchar(trimws(x)))), 3) else NA,
+    distinct_values = distinct_band(data.table::uniqueN(x[!is.na(x)]))
+  )
+  id_like <- looks_like_identifier_column(name)
+  if (inherits(x, "POSIXct")) {
+    out$content <- "date-time"
+    out$time_zone_attribute <- attr(x, "tzone") %||% ""
+    return(out)
+  }
+  if (inherits(x, "Date")) { out$content <- "date"; return(out) }
+  if (is.numeric(x)) {
+    if (id_like) { out$content <- "numbers; the name suggests an identifier, values not shown"; return(out) }
+    out$content <- "numbers"
+    out$quantiles <- quantiles(as.numeric(x))
+    out$share_whole_numbers <- round(mean(x[is.finite(x)] == round(x[is.finite(x)])), 3)
+    return(out)
+  }
+  if (is.logical(x)) { out$content <- "true/false"; return(out) }
+  x <- as.character(x)
+  present <- x[!is.na(x) & nzchar(trimws(x))]
+  if (!length(present)) { out$content <- "empty"; return(out) }
+  if (id_like) {
+    out$content <- "text; the name suggests an identifier, values not shown"
+    out$shapes_not_shown <- TRUE
+    return(out)
+  }
+  as_number <- suppressWarnings(as.numeric(present))
+  date_share <- mean(grepl(date_pattern, present))
+  if (date_share >= 0.5) {
+    shapes <- sort(table(text_shape(present)), decreasing = TRUE)
+    top <- head(shapes, 5L)
+    out$content <- "dates or times written as text"
+    out$shapes <- stats::setNames(as.list(suppress_count(top, min_cell)), names(top))
+    out$has_offset_or_zone <- any(grepl("(Z|[+-][0-9]{2}:?[0-9]{2}|UTC)\\s*$", present))
+    out$has_am_pm <- any(grepl("[AaPp][Mm]\\s*$", present))
+    return(out)
+  }
+  if (mean(!is.na(as_number)) >= 0.5) {
+    out$content <- "text that is mostly numbers"
+    out$quantiles <- quantiles(as_number)
+    out$non_numeric <- code_table(present[is.na(as_number)])
+    return(out)
+  }
+  if (data.table::uniqueN(present) <= 20L) {
+    out$content <- "short text codes"
+    out$values <- code_table(present)
+    return(out)
+  }
+  out$content <- "text with many different values; values not shown"
+  out
+}
+
+description <- list(
+  source_description = list(
+    created_utc = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+    files = length(files),
+    rows_in_files = total_rows,
+    rows_described = nrow(data),
+    min_cell = min_cell,
+    note = paste(
+      "Shapes only: no identifier, single value or timestamp, and no count",
+      "from 1 to min_cell - 1. Counts and percentiles are from the rows",
+      "described."
+    ),
+    columns = lapply(names(data), function(name) describe_column(name, data[[name]]))
+  )
+)
+output_path <- file.path(project_dir, "source_description.yaml")
+yaml::write_yaml(description, output_path)
+
+if (agent_may_see_summaries(access)) {
+  emit(c(agent_header(access, "Source description"), paste0("Written: ", output_path), "",
+         yaml::as.yaml(description)))
+} else {
+  emit(c(agent_header(access, "Source description"),
+         paste0("Written: ", output_path),
+         "Open it yourself to fill in the intake; the agent can explain each field."))
+}
