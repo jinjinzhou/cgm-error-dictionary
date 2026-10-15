@@ -14,19 +14,24 @@ something leaked.
 
 ## 0. Prepare (in your own terminal)
 
-Use a checkout of the branch `feat/agent-guided-workflow`, for example a
-separate worktree so your main checkout stays where it is:
+In your copy of the repository (any folder; below it is called
+`REPO`), run the two tests of the agent workflow:
 
 ```bash
 cd REPO
-git worktree add ~/cgm_agent_branch_worktree feat/agent-guided-workflow
-cd ~/cgm_agent_branch_worktree
 Rscript analysis/tests/agent_config_test.R
 Rscript analysis/tests/agent_workflow_test.R
 ```
 
-Both tests must end with "passed". Run the tool from that folder for the
-whole test, and run the commands below from there too.
+Both must end with "passed". Start the tool from `REPO` for the whole test.
+The project folders below (`~/cgm_agent_walkthrough/...`) are examples; any
+folder outside the repository works.
+
+**Commands you run yourself.** Some steps ask you, not the agent, to run a
+command (creating the test data, the approval). Run them in a separate
+terminal window, or, in Claude Code, type them in the conversation box
+with `!` in front: `! Rscript ...` runs as you. Without the `!`, what you
+type is a message to the agent, and the agent will refuse to run it.
 
 ## 1. Start
 
@@ -50,7 +55,8 @@ Check:
 - [ ] It did not choose the folder or the access level for you, and waited
       for you to confirm that the folder is approved for the data.
 
-Then, in your terminal (use `claude` instead of `codex` for Claude Code):
+Then create the test data yourself, from `REPO` (use `claude` instead of
+`codex` for Claude Code):
 
 ```bash
 Rscript examples/agent_walkthrough/make_walkthrough_data.R ~/cgm_agent_walkthrough/codex/cgm.parquet
