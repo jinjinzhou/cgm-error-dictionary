@@ -96,8 +96,12 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
     output_directory = "results", protected_output_confirmed = "yes")
   intake$answer <- unname(answers[intake$field])
   write.csv(intake, file.path(project, "analyst_intake.csv"), row.names = FALSE, na = "")
-  r <- run("generate_profile_from_intake.R", file.path(project, "analyst_intake.csv"))
-  check("profile generated", r$status == 0)
+  set_access(project, "none")
+  r <- run("run_for_agent.R", c(project, "profile"))
+  check("profile generated through run_for_agent.R", r$status == 0 &&
+          file.exists(file.path(project, "dataset_profile.generated.yaml")))
+  check("level none: the generator's counts stay in the log", !grepl("3,?603", r$text) &&
+          grepl("3,?603", paste(readLines(list.files(file.path(project, "agent_logs"), full.names = TRUE)[[1]]), collapse = "\n")))
   profile_path <- file.path(project, "dataset_profile.generated.yaml")
   profile <- yaml::read_yaml(profile_path)
   profile$execution$engine <- engine
@@ -110,11 +114,14 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   yaml::write_yaml(profile, profile_path)
 
   cat("Step 3: audit and decide\n")
-  r <- run("audit_decide_clean.R", profile_path)
+  set_access(project, "none")
+  r <- run("run_for_agent.R", c(project, "audit"))
   if (r$status != 3) cat(tail(strsplit(r$text, "\n")[[1]], 25), sep = "\n")
   check("stops for human review (exit 3)", r$status == 3)
-  set_access(project, "none")
-  r <- run("summarize_run_for_agent.R", project)
+  check("level none: the audit's console counts stay in the log",
+        !grepl("Issue rows|Valid participants|3,?603", r$text) && no_leak(r$text))
+  check("run_for_agent.R refuses anything but profile or audit",
+        run("run_for_agent.R", c(project, "audit", "--approved-by", "X"))$status != 0)
   check("level none: exit status shown, no counts or entries",
         grepl("Exit status: 3", r$text) && !grepl("DUP-001", r$text) && no_leak(r$text))
   set_access(project, "summaries", confirmed_by = "Test Steward")

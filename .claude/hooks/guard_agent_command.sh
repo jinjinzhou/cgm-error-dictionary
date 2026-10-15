@@ -24,6 +24,12 @@ case "$input" in
     block "Blocked: approval is the user's act. Do not run commands containing --approved-by. Give the user the full command to run in their own terminal, then wait (skill cgm-approve)." ;;
 esac
 
+# The pipeline scripts print counts on the console whatever the access level;
+# the agent runs them through run_for_agent.R, which keeps that output in a log.
+if printf '%s' "$input" | grep -Eq 'analysis/scripts/(audit_decide_clean|generate_profile_from_intake|audit_cgm|run_cgm_quality_audit[A-Za-z_]*|decide_cleaning_action|run_cgm_cleaning)\.R'; then
+  block "Blocked: run the pipeline through run_for_agent.R (Rscript analysis/scripts/run_for_agent.R PROJECT_DIR profile|audit), which keeps the console output in a log for the user. Approval is the user's, in their own terminal."
+fi
+
 if printf '%s' "$input" | grep -q 'agent_access\.yaml' &&
    printf '%s' "$input" | grep -Eq '(>|sed |tee |cp |mv |rm |perl |python|Rscript -e|write|truncate|ed )'; then
   block "Blocked: only the user changes agent_access.yaml. Ask them to edit it."
@@ -36,7 +42,7 @@ if printf '%s' "$input" | grep -Eq '"command"[[:space:]]*:[[:space:]]*"Rscript a
   pure_script=1
 fi
 if [ "$pure_script" -eq 0 ] &&
-   printf '%s' "$input" | grep -Eq '\.parquet|results/|review/cases_|source_description\.yaml|participant_burden|cleaning_decision|quality_issues|quality_summary|quality_report|cleaning_report|cleaning_manifest|pipeline_summary|cleaning_log'; then
+   printf '%s' "$input" | grep -Eq '\.parquet|results/|review/cases_|source_description\.yaml|participant_burden|cleaning_decision|quality_issues|quality_summary|quality_report|cleaning_report|cleaning_manifest|pipeline_summary|cleaning_log|intake_review|schema_inventory|agent_logs'; then
   block "Blocked: data and result files are read only through the project scripts (summarize_run_for_agent.R, query_flagged_cases.R, show_flagged_cases.R, describe_cgm_source.R), which print what agent_access.yaml allows."
 fi
 exit 0

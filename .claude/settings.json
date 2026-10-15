@@ -4,8 +4,7 @@
       "Bash(Rscript --version)",
       "Bash(Rscript analysis/scripts/init_cgm_project.R:*)",
       "Bash(Rscript analysis/scripts/describe_cgm_source.R:*)",
-      "Bash(Rscript analysis/scripts/generate_profile_from_intake.R:*)",
-      "Bash(Rscript analysis/scripts/audit_decide_clean.R:*)",
+      "Bash(Rscript analysis/scripts/run_for_agent.R:*)",
       "Bash(Rscript analysis/scripts/summarize_run_for_agent.R:*)",
       "Bash(Rscript analysis/scripts/show_flagged_cases.R:*)",
       "Bash(Rscript analysis/scripts/query_flagged_cases.R:*)"
@@ -15,9 +14,10 @@
       "Read(//**/results/**)",
       "Read(//**/review/**)",
       "Read(//**/source_description.yaml)",
+      "Read(//**/intake_review.generated.yaml)",
+      "Read(//**/schema_inventory.generated.csv)",
       "Read(//**/*participant_burden*)",
-      "Edit(//**/agent_access.yaml)",
-      "Write(//**/agent_access.yaml)"
+      "Edit(//**/agent_access.yaml)"
     ]
   },
   "hooks": {

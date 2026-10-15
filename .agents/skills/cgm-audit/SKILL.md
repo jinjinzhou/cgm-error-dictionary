@@ -5,12 +5,13 @@ description: Step 3 of the CGM workflow - run the audit and the cleaning decisio
 
 # Step 3 of 7: audit and decide
 
-1. Run, without any approval option:
-   `Rscript analysis/scripts/audit_decide_clean.R PROJECT_DIR/dataset_profile.generated.yaml`
-   Do not paste its console output into your reply; it can name files and
-   counts. Note only the exit status.
-2. Run `Rscript analysis/scripts/summarize_run_for_agent.R PROJECT_DIR` and
-   work only from what it prints.
+1. Run `Rscript analysis/scripts/run_for_agent.R PROJECT_DIR audit`.
+   It runs `audit_decide_clean.R` without approval, keeps the console output
+   in a log for the user, and prints the exit status and the summary of
+   `summarize_run_for_agent.R`. Do not run `audit_decide_clean.R` yourself:
+   its console output reports counts whatever the access level.
+2. Work only from what `run_for_agent.R` prints; for a fresh summary later,
+   run `Rscript analysis/scripts/summarize_run_for_agent.R PROJECT_DIR`.
 3. Tell the user where the run stopped, by exit status:
    - 0: nothing needed cleaning. Go to `cgm-results`.
    - 3: a person has to review. Go to `cgm-review`.

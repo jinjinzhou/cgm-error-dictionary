@@ -18,8 +18,8 @@ description: Step 7 of the CGM workflow - report the cleaning result, explain an
      review packet summary; changing the policy is for the project lead.
    - 4 with an intake cause (column, time zone, device, unit): propose the
      change, get the user's confirmation, edit only the `answer` column of
-     `analyst_intake.csv`, regenerate the profile (`cgm-intake`, step 3),
-     and rerun from `cgm-audit`.
+     `analyst_intake.csv`, regenerate the profile
+     (`run_for_agent.R PROJECT_DIR profile`), and rerun from `cgm-audit`.
    - 4 because the cleaning step refused (input changed, a count drifted, a
      participant over the burden limit): rerun from `cgm-audit`, review
      again, approve again in the terminal.

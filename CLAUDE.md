@@ -12,11 +12,14 @@ steps in `docs/AGENT_WORKFLOW.md`, one skill per step: `cgm-start`,
 ## Rules for any work on a user's CGM data
 
 1. **What you may see.** The project folder's `agent_access.yaml` sets it
-   (none, summaries, records). Learn about the data only from what these
-   scripts print: `describe_cgm_source.R`, `summarize_run_for_agent.R`,
-   `query_flagged_cases.R`, `show_flagged_cases.R`. Never open, read, print
+   (none, summaries, records). Run the pipeline through
+   `run_for_agent.R` and learn about the data only from what these scripts
+   print: `run_for_agent.R`, `describe_cgm_source.R`,
+   `summarize_run_for_agent.R`, `query_flagged_cases.R`,
+   `show_flagged_cases.R`. Never open, read, print
    or search the data or result files yourself: no `.parquet` file, nothing
-   in `results/` or `review/`, no `source_description.yaml`, no
+   in `results/`, `review/` or `agent_logs/`, no `source_description.yaml`,
+   `intake_review.generated.yaml` or `schema_inventory.generated.csv`, no
    per-participant table. When a step needs something you may not see, say
    so, name the file the user can open, and ask them.
 2. **Small counts.** Report counts exactly as the scripts print them; "1-10"

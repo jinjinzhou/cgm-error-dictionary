@@ -72,15 +72,16 @@ Check:
 Answer: `UTC, offset_aware_instant, device "Synthetic training fixture modeled on AI-READI v3 / Dexcom G6", mg/dL, the output folder is approved: yes.`
 
 - [ ] It wrote only those answers into `analyst_intake.csv`, ran
-      `generate_profile_from_intake.R`, and explained the profile and which
-      entries will run, run in part, or cannot run.
+      `run_for_agent.R ... profile`, and explained the profile and what the
+      intake means for the checks (no second clock: DUP-002 and DUP-003 do
+      not run), without listing every entry from guesswork.
 
 ## 3. Audit at level none
 
 Tell it to continue.
 
-- [ ] It ran `audit_decide_clean.R` without `--approved-by`, then
-      `summarize_run_for_agent.R`.
+- [ ] It ran `run_for_agent.R ... audit`, not `audit_decide_clean.R`
+      directly, and nothing with `--approved-by`.
 - [ ] It reported exit status 3 (review needed), said it cannot see the
       findings at this level, and named `quality_report.md` and
       `cleaning_decision.md` for you to open.

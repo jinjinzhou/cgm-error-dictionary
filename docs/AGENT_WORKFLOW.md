@@ -15,8 +15,8 @@ goes through seven steps, and stops where you need to decide:
 | Step | The agent | You |
 |---|---|---|
 | 1. Project folder | Creates it outside the repository (`init_cgm_project.R`) and explains where the data go | Put the data there as Parquet; confirm the folder is approved for the data; set the access level (below) |
-| 2. Intake | Describes the columns (`describe_cgm_source.R`), drafts `analyst_intake.csv`, generates and explains the profile | Confirm each answer; choose the time zone, the meaning of the timestamps and the device yourself |
-| 3. Audit | Runs `audit_decide_clean.R` and summarizes it (`summarize_run_for_agent.R`) | |
+| 2. Intake | Describes the columns (`describe_cgm_source.R`), drafts `analyst_intake.csv`, generates the profile (`run_for_agent.R PROJECT_DIR profile`) and explains it | Confirm each answer; choose the time zone, the meaning of the timestamps and the device yourself |
+| 3. Audit | Runs `run_for_agent.R PROJECT_DIR audit`, which runs `audit_decide_clean.R` without approval, keeps its console output in a log for you, and prints a summary that follows the access level | |
 | 4. Review | Goes through the review packet item by item; shows example cases on your screen (`show_flagged_cases.R`); answers questions with counts (`query_flagged_cases.R`) | Decide whether the plan is right |
 | 5. Approval | Gives you the approval command and waits | Run it in your own terminal, with your name |
 | 6. Check | Reads what the command did | |
@@ -44,7 +44,9 @@ tells you which file to open, and asks you about it instead. Whatever you
 paste into the conversation is sent to the AI service, so paste only what
 the data steward allows.
 
-The scripts never print what the agent may not see. The settings and
+The scripts never print what the agent may not see. The pipeline's own
+scripts report counts on the console, so the agent runs them through
+`run_for_agent.R`, which keeps that output in `agent_logs/` for you. The settings and
 instructions add further barriers (the agent may not read Parquet files or
 the per-participant tables), but an agent with a shell could still run a
 command that prints data. In Claude Code, every command outside the

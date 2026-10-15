@@ -27,15 +27,22 @@ description: Step 2 of the CGM workflow - describe the data file, draft analyst_
      profile after it is generated.
    - `protected_output_confirmed`: only the user can say `yes`.
 3. Write the answers the user confirmed into the `answer` column, nothing
-   else, and run
-   `Rscript analysis/scripts/generate_profile_from_intake.R PROJECT_DIR/analyst_intake.csv`.
-   If it stops on a missing column, say which and go back to 2.
-4. Explain `PROJECT_DIR/intake_review.generated.yaml` field by field (this
-   file holds settings and column names, not data). Then sort the 34
-   dictionary entries into: runs now, runs in part, needs a column the file
-   lacks, checked outside the audit (ANALYSIS-001, ANALYSIS-002, PROV-003,
-   PRIVACY-001), and no code yet (ID-002, SIGNAL-001 to SIGNAL-003). Use
-   `analysis/config/cgm_quality_checklist.yaml` for required fields.
+   else (with your file-editing tool), and run
+   `Rscript analysis/scripts/run_for_agent.R PROJECT_DIR profile`.
+   If it stops on a missing column, say so (at level summaries it names the
+   column; at level none ask the user to open the file it names) and go
+   back to 2.
+4. Explain the intake review field by field, as `run_for_agent.R` prints it
+   (do not open `intake_review.generated.yaml` or
+   `schema_inventory.generated.csv` yourself: they also hold counts observed
+   in the file). Do not predict entry by
+   entry which checks will run: the audit reports that itself, with the
+   reason for each (step 3). Say only what follows from the intake, using
+   "Limits to know" in `docs/RUN_ON_YOUR_DATA.md`: without a second clock,
+   DUP-002 and DUP-003 do not run and DUP-001 and VALUE-001 compare one
+   clock; COMPLETE-002 needs an `analysis_window` added to the profile by
+   hand; `unknown` or a generic device skips the checks that depend on
+   them; four entries are checked outside the audit and four have no code.
 5. Ask the user to confirm the profile. Then continue with `cgm-audit`.
 
 Never guess a time zone, a device or a unit, and never write an answer the

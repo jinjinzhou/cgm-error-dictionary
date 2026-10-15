@@ -59,7 +59,8 @@ if (nzchar(Sys.which("sh"))) {
     as.integer(out)
   }
   check("hook blocks an approval", status("Rscript analysis/scripts/audit_decide_clean.R p.yaml --approved-by \"A B\"") == 2L)
-  check("hook allows the audit without approval", status("Rscript analysis/scripts/audit_decide_clean.R p.yaml") == 0L)
+  check("hook blocks running the audit directly", status("Rscript analysis/scripts/audit_decide_clean.R p.yaml") == 2L)
+  check("hook allows the audit through run_for_agent.R", status("Rscript analysis/scripts/run_for_agent.R /p audit") == 0L)
   check("hook allows a project script given a Parquet path", status("Rscript analysis/scripts/describe_cgm_source.R /p --input /p/cgm.parquet") == 0L)
   check("hook blocks reading a result file", status("cat /p/results/run/quality_summary.csv") == 2L)
   check("hook blocks a script chained with a read", status("Rscript analysis/scripts/summarize_run_for_agent.R /p && head /p/cgm.parquet") == 2L)
