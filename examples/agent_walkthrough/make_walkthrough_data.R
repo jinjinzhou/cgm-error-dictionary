@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
 # Writes the synthetic data file for the hand test of the agent workflow
-# (docs/AGENT_WALKTHROUGH_TEST.md): 12 invented participants whose
+# (docs/maintainers/AGENT_WALKTHROUGH_TEST.md): 12 invented participants whose
 # identifiers all start with ZQX-PRIVATE, readings on the invented date
 # 2031-07-04, 3 exact duplicates (a count below 11) and 12 readings of
 # 900 mg/dL. Searching a conversation for "ZQX-PRIVATE" or "2031-07-04"

@@ -1,61 +1,167 @@
-# Cleaning with a coding agent
+# Cleaning your CGM data with a coding agent
 
-This guide is for running the audit and cleaning of `RUN_ON_YOUR_DATA.md`
-in a conversation with a coding agent, Claude Code or Codex. The agent sets
-up the project, drafts the intake, runs the scripts, explains the results
-and helps when something fails. Two things stay with you: what the agent may
-see of your data, and the approval to clean.
+This guide shows, step by step, how to audit and clean a CGM dataset in a
+conversation with a coding agent (Claude Code or Codex). You do not need to
+read the code or write any. The agent sets up the project, drafts the
+answers about your data, runs the programs, explains the results and helps
+when something fails.
 
-## Start
+Some decisions are always yours, and the agent stops and waits for them:
+where the data are kept, what the agent may see of them, what your columns
+mean, whether the cleaning plan is right, and the approval to clean.
 
-Open the repository folder in Claude Code or Codex and type `/cgm-start`
-(Claude Code) or "start the CGM cleaning workflow" (Codex). The agent then
-goes through seven steps, and stops where you need to decide:
+The same steps without an agent are in `RUN_ON_YOUR_DATA.md`.
 
-| Step | The agent | You |
+## Before you start (once)
+
+1. **R.** Install R from https://cran.r-project.org (the README says which version the code was tested with).
+2. **This repository.** In a terminal:
+
+   ```bash
+   git clone https://github.com/jinjinzhou/cgm-error-dictionary
+   cd cgm-error-dictionary
+   Rscript setup.R
+   ```
+
+   `setup.R` installs the R packages the programs need. Run it once.
+3. **A coding agent.** Install Claude Code or Codex, following their own
+   instructions, and sign in.
+4. **Your data and the AI service.** Everything the agent reads is sent to
+   the AI service it uses. Before you use real data, ask the person
+   responsible for the data (your data steward, or your PI) whether summaries
+   of these data may be shown to that service. Until they say yes, use the
+   agent at level `none` (below): it then sees nothing derived from your
+   data.
+
+## Two things to know before the first step
+
+**Where you type.** The agent's conversation box is for messages to the
+agent. Two commands are yours to run, not the agent's: converting a CSV
+file (if you have one) and the approval. Run those in a separate terminal
+window. In Claude Code you can also type a command in the conversation box
+with `!` in front (`! Rscript ...`), which runs it as you; do not do this
+for the approval (step 5).
+
+**What the agent may see.** Your project folder will hold a file called
+`agent_access.yaml`. You set the level in it; the agent cannot change it.
+
+| Level | What the agent sees | When to use it |
 |---|---|---|
-| 1. Project folder | Creates it outside the repository (`init_cgm_project.R`) and explains where the data go | Put the data there as Parquet; confirm the folder is approved for the data; set the access level (below) |
-| 2. Intake | Describes the columns (`describe_cgm_source.R`), drafts `analyst_intake.csv`, generates the profile (`run_for_agent.R PROJECT_DIR profile`) and explains it | Confirm each answer; choose the time zone, the meaning of the timestamps and the device yourself |
-| 3. Audit | Runs `run_for_agent.R PROJECT_DIR audit`, which runs `audit_decide_clean.R` without approval, keeps its console output in a log for you, and prints a summary that follows the access level | |
-| 4. Review | Goes through the review packet item by item; shows example cases on your screen (`show_flagged_cases.R`); answers questions with counts (`query_flagged_cases.R`) | Decide whether the plan is right |
-| 5. Approval | Gives you the approval command and waits | Run it in your own terminal, with your name |
-| 6. Check | Reads what the command did | |
-| 7. Results | Reports the cleaning, explains any failure, fixes the intake with you and reruns | Confirm any change |
+| `none` (the default) | Nothing derived from your data: only that a program finished, whether it succeeded, and which file you should open | Always, until your data steward has said yes |
+| `summaries` | Column names and types, the shapes of values (for example a time written as `9999-99-99T99:99:99Z`, glucose percentiles, codes such as `Low`), and counts. Any count from 1 to 10 is shown as "1-10". Never an identifier, a single value or a single time | After your data steward has said yes: write their name in `confirmed_by` |
+| `records` | Everything, including example cases | Synthetic (invented) data only: also set `dataset_type: synthetic` |
 
-## What the agent may see
+To change the level, open `agent_access.yaml` in any text editor, change
+`level:` (and `confirmed_by:` or `dataset_type:` as the table says), save,
+and tell the agent. A level the file does not justify is lowered
+automatically.
 
-Everything the agent reads, and everything a command prints, is sent to the
-AI service. The project folder holds `agent_access.yaml`, which sets what the
-scripts print for the agent:
+At level `none` the agent still guides you through every step. When a step
+would need it to see something, it tells you which file to open and asks you
+about it. Whatever you paste into the conversation is sent to the AI
+service, so paste only what your data steward allows.
 
-| Level | What the agent sees | When |
+## Step 1. Start and create the project folder
+
+In a terminal, go to the repository folder and start the agent:
+
+```bash
+cd cgm-error-dictionary
+claude          # or: codex
+```
+
+The first time, Claude Code asks whether you trust this folder: answer yes,
+so that the project's settings apply.
+
+Type `/cgm-start` (Claude Code) or `Start the CGM cleaning workflow`
+(Codex). The agent asks where your project folder should be. Choose a
+folder **outside** the repository, in storage approved for your data, for
+example `~/Projects/my_cgm_study`. The agent creates it with:
+
+- `analyst_intake.csv`: the questions about your data, answers still blank
+- `agent_access.yaml`: what the agent may see, set to `none`
+- `results/`: where the results will go
+
+Then:
+
+1. Copy your data into the folder as Parquet: one file (for example
+   `cgm.parquet`) or a folder of `.parquet` files. If your data are a CSV
+   file, the agent gives you a one-line command to convert it; run it in
+   your terminal.
+2. Set the level in `agent_access.yaml` if you want something other than
+   `none`.
+3. Tell the agent, for example: `The data is in the folder as cgm.parquet.
+   The folder is approved for these data. The level is none.`
+
+## Step 2. Describe your data (the intake)
+
+The agent runs a program that describes the shape of each column and writes
+it to `source_description.yaml` in your folder.
+
+- At level `summaries`, the agent reads the description itself and proposes
+  which column is which.
+- At level `none`, it asks you to open `source_description.yaml` and tell
+  it which column holds the participant, the time and the glucose (and, if
+  you have them, the original glucose text, the Low/High status, and a
+  second device clock). Give column names and shapes only, not values.
+
+The agent then asks you to decide four things itself will not guess:
+
+- **Time zone**, for example `UTC` or `America/Los_Angeles`, or `unknown`.
+- **What the time means**: for example a time with a `Z` or an offset at the
+  end is usually `offset_aware_instant`; a local clock time is
+  `local_wall_time`; or `unknown`.
+- **Device**: the device and export your data come from (the agent lists the
+  options), or `Generic / device not yet verified`.
+- **Glucose unit**: `mg/dL` or `mmol/L`, as your data's documentation says.
+
+`unknown` and `Generic` are allowed; the agent explains which checks are
+then skipped. It also asks you to confirm that the results folder is
+approved for these data.
+
+The agent writes your answers into `analyst_intake.csv`, generates the
+settings file (`dataset_profile.generated.yaml`), and goes through it with
+you. Check that each column means what you said, then tell it to continue.
+
+## Step 3. The audit
+
+The agent runs the audit and the cleaning decision. Nothing is changed or
+cleaned at this step. It tells you where the run stopped:
+
+| Result | Meaning | What happens next |
 |---|---|---|
-| `none` (the default) | Nothing derived from the data: only that a script finished, its exit status, and which file you should open | Until the data steward has confirmed that summaries of these data may be shown to the AI service you use |
-| `summaries` | Column names and types, the shapes of values (a time written as `9999-99-99T99:99:99Z`, glucose percentiles, codes such as `Low`), and counts; any count from 1 to 10 is shown as "1-10"; never an identifier, a single value or a single time | After that confirmation: write the name of the person who confirmed it in `confirmed_by` |
-| `records` | Everything, including example cases | Synthetic data only (`dataset_type: synthetic`) |
+| Nothing needs cleaning | No finding the policy would clean | Step 7 |
+| Review needed (the usual case) | A person must review the plan | Step 4 |
+| Blocked | A file could not be read, a column is missing, or a finding stops the run | The agent explains why; usually you fix the intake with it and run again |
 
-A level the file does not justify is lowered: `summaries` without
-`confirmed_by` becomes `none`, and `records` on real data becomes `summaries`
-or `none`. Only you change the file; the Claude Code settings stop the agent
-from editing it.
+At level `summaries` the agent also reports what was found, entry by entry.
+At level `none` it names two files for you to open: `quality_report.md` (what
+was found) and `cleaning_decision.md` (the review packet: what cleaning
+would do, and what a person must decide).
 
-At level `none`, the agent says when a step would need it to see something,
-tells you which file to open, and asks you about it instead. Whatever you
-paste into the conversation is sent to the AI service, so paste only what
-the data steward allows.
+## Step 4. Review the plan
 
-The scripts never print what the agent may not see. The pipeline's own
-scripts report counts on the console, so the agent runs them through
-`run_for_agent.R`, which keeps that output in `agent_logs/` for you. The settings and
-instructions add further barriers (the agent may not read Parquet files or
-the per-participant tables), but an agent with a shell could still run a
-command that prints data. In Claude Code, every command outside the
-project's scripts needs your permission; read what it does before you allow
-it.
+The agent goes through the review packet with you, item by item. For each
+it explains what the error is (from the dictionary), how certain it is, what
+was found in your data, and what approving would do.
 
-## Approval
+You can ask, for example:
 
-The approval is always yours, in your own terminal:
+- `Show me example cases of VALUE-004.` The agent opens a page in your
+  browser with a few flagged readings and the readings around them. The
+  page shows participant identifiers and stays on your computer; the agent
+  sees only its file name.
+- `How many participants have DUP-001 findings, and how many each?` At
+  level `summaries` the agent answers with counts (1 to 10 shown as "1-10").
+- `What does TIME-003 mean, and what happens if I approve?`
+
+The plan itself comes from the project's policy; the agent cannot change it.
+If you think the plan is wrong, tell your project lead.
+
+## Step 5. Approve, in your own terminal
+
+When you agree with the plan, tell the agent. It summarizes what approval
+will do and gives you a command like this, with the paths filled in:
 
 ```bash
 cd PATH/TO/cgm-error-dictionary
@@ -63,29 +169,63 @@ Rscript analysis/scripts/audit_decide_clean.R PATH/TO/dataset_profile.generated.
   --approved-by "Your Name" --approval-note "Read the review packet on DATE"
 ```
 
-Run it in a separate terminal window, not in the agent's conversation box:
-text typed there is a message to the agent, which will not run it.
-The agent prepares this command with the paths filled in and tells you what
-it will do. It does not run it: in Claude Code, a hook blocks any command the
-agent runs that contains `--approved-by`. The command reruns the audit,
-checks that the findings match the decision you reviewed, cleans, and
-re-audits the cleaned copy. `pipeline_summary.yaml` records your name and
-whether the command was typed in a terminal (`approval_from_terminal`), so a
-reader can tell an approval you typed from one run by a program. Then go
-back to the agent and say that it has finished.
+Open a separate terminal window (not the agent's conversation box), paste
+the command, put your own name in place of "Your Name", and run it. The
+agent will not run this command for you, even if you ask; that is on
+purpose, so that the approval is yours.
 
-## When something fails
+The command reruns the audit, checks that the findings still match the plan
+you reviewed, cleans, and checks the cleaned copy again. It records your
+name and that you typed it in a terminal. It takes from seconds to many
+minutes, depending on the size of the data.
 
-The agent reads the exit status and the message:
+## Step 6. Tell the agent it has finished
 
-- An intake or profile problem (a column, the time zone, the device): the
-  agent proposes the change, you confirm, it edits the intake, regenerates
-  the profile, and reruns from step 3.
-- The cleaning step refused (the input changed, or a count no longer matches
-  the decision): rerun from step 3, review again, approve again.
-- Exit 5, or anything that points to the code: the agent stops and writes a
-  bug report (commands, versions, messages; no data). It does not change the
-  code, the configuration in `analysis/config/`, or any result file.
+Go back to the agent and type `It has finished.` The agent reads the
+result and tells you whether it succeeded, the name recorded as approver,
+and whether the approval was typed in a terminal.
+
+## Step 7. Results
+
+The agent reports what was cleaned: rows in, rows kept, rows removed per
+error, values standardized, and the check of the cleaned copy. Your
+original file is never changed. In `results/`, a new folder
+`cgm-cleaning-...` holds:
+
+- `observations_cleaned.parquet`: the cleaned copy
+- `cleaning_log.parquet`: one row per removed or standardized reading, with
+  the reason
+- `cleaning_report.md`: the result in words
+- `cleaning_manifest.yaml`: who approved, the counts, and the versions used
+- `verification/`: the audit of the cleaned copy
+
+`RUN_ON_YOUR_DATA.md` lists every file the programs write.
+
+## When something goes wrong
+
+Tell the agent what happened, or paste the message (no data). It will:
+
+- **A column, the time zone, the device or the unit is wrong:** propose a
+  change to the intake, wait for your confirmation, and rerun from step 3.
+  After any rerun you review and approve again.
+- **The approval command refused to clean** (the data changed, or the
+  findings no longer match the plan): rerun from step 3, review, approve
+  again.
+- **An error that points to the program:** stop, and write a bug report
+  without any data in it, for you to send to the project's maintainers. It
+  does not change the code or the project's settings.
+
+## Questions
+
+- **Can the agent change my data?** No. It never edits your data or any
+  result. Cleaning writes a new copy, and only after your approval.
+- **Can I stop and continue later?** Yes. Everything is saved in the
+  project folder. Start the agent again in the repository folder and tell it
+  the project folder; it continues from where the results show you are.
+- **Can I use another agent or none?** Yes. `RUN_ON_YOUR_DATA.md` describes
+  the same steps by hand.
+- **Before sharing any result,** run the privacy check described in
+  `RUN_ON_YOUR_DATA.md`; the agent can help you prepare it.
 
 ## For maintainers
 
@@ -97,5 +237,5 @@ The agent reads the exit status and the message:
 - `analysis/tests/agent_workflow_test.R` runs the seven steps on synthetic
   data with planted identifiers in both audit engines, and fails if anything
   is printed that the access level does not allow.
-- `docs/AGENT_WALKTHROUGH_TEST.md` is the checklist for trying the workflow
-  by hand in Claude Code and Codex.
+- `docs/maintainers/AGENT_WALKTHROUGH_TEST.md` is the checklist for trying
+  the agents by hand after a change.
