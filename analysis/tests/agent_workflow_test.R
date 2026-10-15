@@ -17,7 +17,10 @@ rscript <- file.path(R.home("bin"), "Rscript")
 run <- function(script, args) {
   out <- suppressWarnings(system2(rscript,
     shQuote(c(file.path(analysis_root, "scripts", script), args)),
-    stdout = TRUE, stderr = TRUE, stdin = ""))
+    # No terminal on standard input, as for a coding agent, even when the
+    # test itself is run from a terminal.
+    stdout = TRUE, stderr = TRUE,
+    stdin = if (.Platform$OS.type == "windows") "NUL" else "/dev/null"))
   list(text = paste(out, collapse = "\n"), status = attr(out, "status") %||% 0L)
 }
 failures <- character()
