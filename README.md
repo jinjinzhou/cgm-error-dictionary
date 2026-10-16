@@ -4,8 +4,8 @@ A catalog of the ways real-world continuous glucose monitoring (CGM) data go
 wrong, with a reference implementation that detects them. Each of the 34
 entries gives a plain definition, a detection signature with its parameters, a
 default action, a reference detector, and the published sources behind it;
-12 entries also have a small worked example. Pick up one entry and drop it into your own pipeline, or run
-the whole audit on a Parquet file.
+12 entries also have a small worked example. Pick up one entry and drop it
+into your own pipeline, or run the whole audit on a Parquet file.
 
 Open `docs/error_dictionary/cgm_error_dictionary.html` in a browser to read the
 dictionary.
@@ -71,7 +71,7 @@ synthetic example.
 
 ## Quick start
 
-Tested with R 4.6.
+Tested with R 4.5 and 4.6.
 
 ```bash
 Rscript setup.R
@@ -103,6 +103,8 @@ input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
 | `analysis/R/` | The audit, cleaning-decision, and cleaning engine (see its README) |
 | `analysis/tests/` | Tests on synthetic and deterministic data |
 | `analysis/tool_audit/` | Synthetic test files and scripts for testing other CGM tools |
+| `docs/RUN_ON_YOUR_DATA.md` | How to run the audit and cleaning on your own data, and what each output file is |
+| `docs/error_dictionary/` | The dictionary as a web page and a JSON export, built from `analysis/config/` (do not edit by hand) |
 | `.claude/agents/`, `.codex/agents/` | The optional assistant |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
 
