@@ -72,7 +72,7 @@ change only the `answer` column. Paths are read relative to the intake file.
 | `input_path` | The Parquet file or folder, for example `cgm.parquet` |
 | `patient_id_column`, `timestamp_column`, `glucose_column` | Your column names |
 | `glucose_original_column`, `glucose_censor_column` | Your column names, or leave blank |
-| `system_time_column` | The device's second clock (for example Dexcom `systemTime`), or leave blank; DUP-002 and DUP-003 run only when it is given |
+| `system_time_column` | The device's second clock (for example Dexcom `systemTime`), or leave blank; DUP-002 and DUP-003 run only when it is given, and DUP-001 and VALUE-001 then compare both clocks |
 | `glucose_unit` | `mg/dL` or `mmol/L`, as your source documents it |
 | `timezone` | For example `UTC` or `America/Los_Angeles`; `unknown` if you do not know |
 | `timestamp_semantics` | `offset_aware_instant`, `local_wall_time`, `device_system_clock`, or `unknown` |
@@ -249,7 +249,10 @@ output folder, so the results are not written inside the repository.
 
 - Two-clock entries (DUP-002, DUP-003) run only when the intake names the
   device's second clock (`system_time_column`); otherwise they are reported
-  as not checked.
+  as not checked, and DUP-001 and VALUE-001 compare the display time only.
+  If the second clock is a counter that restarts (for example a transmitter
+  counter), add `system_time_anchors_bins: false` under `time:` in the
+  dataset profile: DUP-002 still uses the clock, and DUP-003 is not run.
 - Four entries have no code yet (ID-002, SIGNAL-001 to SIGNAL-003) and four
   are checked outside the audit (step 6). Some others need columns or
   settings your file may lack. For example, COMPLETE-002 needs an

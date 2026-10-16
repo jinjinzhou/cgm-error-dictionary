@@ -111,11 +111,13 @@ for (dataset in datasets) {
     input = list(path = file.path(folder, "data"), format = "parquet"),
     columns = c(list(patient_id = "patient_id", timestamp = "timestamp", glucose = "glucose_mg_dl", glucose_original = "glucose_original",
                      glucose_censor = "glucose_censor"),
-                # The device's second clock, where the source has one, so the audit runs DUP-002 and DUP-003.
-                # Not for Brown 2019: its TransmitterTime is a counter that restarts with each transmitter,
-                # and the transmitter's identity is not distributed (as in run_reference_detectors_public.R).
-                if ("system_time" %in% names(d) && dataset != "brown_2019") list(system_time = "system_time")),
-    time = list(timezone = "unknown", timestamp_semantics = converted$semantics),
+                # The device's second clock, where the source has one, for DUP-001, VALUE-001, DUP-002 and DUP-003.
+                if ("system_time" %in% names(d)) list(system_time = "system_time")),
+    # Brown 2019's TransmitterTime is a counter that restarts with each transmitter, and the
+    # transmitter's identity is not distributed, so it cannot group readings into bins: DUP-002
+    # uses it, DUP-003 is not run (as in run_reference_detectors_public.R).
+    time = c(list(timezone = "unknown", timestamp_semantics = converted$semantics),
+             if (dataset == "brown_2019") list(system_time_anchors_bins = FALSE)),
     device = list(profile_id = converted$device),
     glucose_unit = "mg/dL", profile = "conservative_cgm_v1", mode = "audit_only",
     output_directory = file.path(folder, "results_device_profile"),
