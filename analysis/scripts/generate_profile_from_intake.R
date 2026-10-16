@@ -261,6 +261,20 @@ resolved_output_directory <- if (output_directory_is_absolute) {
     mustWork = FALSE
   )
 }
+# An input folder that holds the results folder would read the audit's own
+# Parquet outputs as data on the next run (the approval rerun, for example).
+if (dir.exists(input_path)) {
+  output_resolved <- normalizePath(path.expand(resolved_output_directory), mustWork = FALSE)
+  if (identical(output_resolved, input_path) ||
+      startsWith(output_resolved, paste0(input_path, .Platform$file.sep))) {
+    stop(
+      "input_path is a folder that contains output_directory, so results ",
+      "would be read as data on the next run. Give the data file itself ",
+      "(for example cgm.parquet), or a folder that holds only the data.",
+      call. = FALSE
+    )
+  }
+}
 recorded_input_path <- if (is_absolute) {
   input_path
 } else {

@@ -15,6 +15,10 @@ description: Step 2 of the CGM workflow - describe the data file, draft analyst_
 2. Draft the answers of `PROJECT_DIR/analyst_intake.csv` (the `answer`
    column only), with a one-line reason for each, and show them to the user
    as a table. Use the column names and shapes, never values. Rules:
+   - `input_path`: the data file relative to the intake (for example
+     `cgm.parquet`), or a subfolder that holds only the data files. Never
+     `.` or the project folder: it contains `results/`, whose Parquet
+     outputs would be read as data on the next run.
    - `timezone`, `timestamp_semantics`, `source_template` (the device) and
      `glucose_unit`: propose candidates and why (a trailing `Z` or an offset
      in the time shape means `offset_aware_instant`; percentiles between

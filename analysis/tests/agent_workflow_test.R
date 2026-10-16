@@ -101,6 +101,12 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
     timezone = "UTC", timestamp_semantics = "offset_aware_instant",
     source_template = "Synthetic training fixture modeled on AI-READI v3 / Dexcom G6",
     output_directory = "results", protected_output_confirmed = "yes")
+  # The project folder as input_path would read results/ as data next time.
+  intake$answer <- unname(replace(answers, "input_path", ".")[intake$field])
+  write.csv(intake, file.path(project, "analyst_intake.csv"), row.names = FALSE, na = "")
+  r <- run("run_for_agent.R", c(project, "profile"))
+  check("an input folder that holds the results folder is refused",
+        r$status != 0 && !file.exists(file.path(project, "dataset_profile.generated.yaml")))
   intake$answer <- unname(answers[intake$field])
   write.csv(intake, file.path(project, "analyst_intake.csv"), row.names = FALSE, na = "")
   set_access(project, "none")
@@ -108,7 +114,7 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   check("profile generated through run_for_agent.R", r$status == 0 &&
           file.exists(file.path(project, "dataset_profile.generated.yaml")))
   check("level none: the generator's counts stay in the log", !has_row_count(r$text) &&
-          has_row_count(paste(readLines(list.files(file.path(project, "agent_logs"), full.names = TRUE)[[1]]), collapse = "\n")))
+          has_row_count(paste(readLines(tail(sort(list.files(file.path(project, "agent_logs"), "^profile_", full.names = TRUE)), 1)), collapse = "\n")))
   profile_path <- file.path(project, "dataset_profile.generated.yaml")
   profile <- yaml::read_yaml(profile_path)
   profile$execution$engine <- engine
