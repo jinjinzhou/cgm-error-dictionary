@@ -51,6 +51,7 @@ reported, never applied.
 | Only check, never clean | `audit_cgm.R` | the same guide, step 4 (the guide numbers its own steps) |
 | Check that a rerun gives the same result | `check_idempotence.R` | the same guide, step 6 |
 | Check files before sharing them | `preflight_release_privacy.R` | the same guide, step 7 |
+| Check and clean your data in a conversation with a coding agent | `claude`, then `/cgm-start` (Claude Code); or `codex`, then ask it to start the CGM cleaning workflow | `docs/AGENT_WORKFLOW.md` |
 | Check that the code works, on synthetic data | `examples/synthetic_setup/run_all.R` and the tests in `analysis/tests/` | `examples/synthetic_setup/README.md` |
 | Read the dictionary | open `docs/error_dictionary/cgm_error_dictionary.html` | |
 | Know what a file does | | `analysis/scripts/README.md`, `analysis/R/README.md` |
@@ -87,7 +88,9 @@ To audit your own data, fill in a copy of
 `examples/synthetic_setup/analyst_intake.csv`, generate a profile with
 `analysis/scripts/generate_profile_from_intake.R`, review it, and run
 `analysis/scripts/audit_decide_clean.R` on it. The audit never modifies its
-input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
+input. `docs/RUN_ON_YOUR_DATA.md` walks through every step;
+`docs/AGENT_WORKFLOW.md` does the same with a coding agent, first asking
+whether your data may be used with an AI service at all.
 
 ## Layout
 
@@ -105,7 +108,11 @@ input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
 | `analysis/tool_audit/` | Synthetic test files and scripts for testing other CGM tools |
 | `docs/RUN_ON_YOUR_DATA.md` | How to run the audit and cleaning on your own data, and what each output file is |
 | `docs/error_dictionary/` | The dictionary as a web page and a JSON export, built from `analysis/config/` (do not edit by hand) |
-| `.claude/agents/`, `.codex/agents/` | The optional assistant |
+| `docs/AGENT_WORKFLOW.md` | How to audit and clean your data with a coding agent, and the same steps without one |
+| `CLAUDE.md`, `AGENTS.md` | Instructions a coding agent reads in this repository (the two files are identical) |
+| `.claude/skills/`, `.agents/skills/` | The steps of the agent workflow, for Claude Code and for Codex (identical copies) |
+| `.claude/settings.json`, `.claude/hooks/` | What Claude Code may run and read here; a guard that blocks the approval and direct reads of data |
+| `.claude/agents/`, `.codex/agents/` | The optional assistant described in the paper |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
 
 ## Scripts behind the paper's analyses
