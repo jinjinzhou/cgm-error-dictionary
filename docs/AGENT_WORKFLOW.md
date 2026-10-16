@@ -7,7 +7,8 @@ answers about your data, runs the programs, explains the results and helps
 when something fails.
 
 Some decisions are always yours, and the agent stops and waits for them:
-where the data are kept, what the agent may see of them, what your columns
+whether these data may be used with an AI service at all, where the data
+are kept, what the agent may see of them, what your columns
 mean, whether the cleaning plan is right, and the approval to clean.
 
 The same steps without an agent are in `RUN_ON_YOUR_DATA.md`.
@@ -26,12 +27,19 @@ The same steps without an agent are in `RUN_ON_YOUR_DATA.md`.
    `setup.R` installs the R packages the programs need. Run it once.
 3. **A coding agent.** Install Claude Code or Codex, following their own
    instructions, and sign in.
-4. **Your data and the AI service.** Everything the agent reads is sent to
-   the AI service it uses. Before you use real data, ask the person
-   responsible for the data (your data steward, or your PI) whether summaries
-   of these data may be shown to that service. Until they say yes, use the
-   agent at level `none` (below): it then sees nothing derived from your
-   data.
+4. **May these data be used with an AI service at all?** Everything you
+   type and everything the agent reads is sent to the AI service it uses
+   (Anthropic for Claude Code, OpenAI for Codex). Even at the strictest
+   level that includes your column names, file and folder paths, and your
+   answers. Ask the person responsible for the data (your data steward, or
+   your PI), or check the data use terms, whether these data may be used
+   with that service. Some data may not be used with any AI service.
+   - **No, or not sure:** do not use the agent. Follow
+     [If you may not use an AI service](#if-you-may-not-use-an-ai-service)
+     below.
+   - **Yes:** continue. You will record the answer in the project folder
+     (step 1), and the agent asks you this question first.
+   - **Synthetic (invented) data:** always fine.
 
 ## Two things to know before the first step
 
@@ -43,7 +51,16 @@ with `!` in front (`! Rscript ...`), which runs it as you; do not do this
 for the approval (step 5).
 
 **What the agent may see.** Your project folder will hold a file called
-`agent_access.yaml`. You set the level in it; the agent cannot change it.
+`agent_access.yaml`. You fill it in; the agent cannot change it. It has
+two settings.
+
+`ai_use` says whether the agent may work on these data at all. It starts
+at `unconfirmed`, and every program the agent runs then stops before
+reading anything. Set it to `allowed` only when the answer to "Before you
+start" item 4 is yes; `not_allowed` keeps the agent out for good. For
+synthetic data, `dataset_type: synthetic` is enough.
+
+`level` says how much of the data the agent may see:
 
 | Level | What the agent sees | When to use it |
 |---|---|---|
@@ -51,8 +68,8 @@ for the approval (step 5).
 | `summaries` | Column names and types, the shapes of values (for example a time written as `9999-99-99T99:99:99Z`, glucose percentiles, codes such as `Low`), and counts. Any count from 1 to 10 is shown as "1-10". Never an identifier, a single value or a single time | After your data steward has said yes: write their name in `confirmed_by` |
 | `records` | Everything, including example cases | Synthetic (invented) data only: also set `dataset_type: synthetic` |
 
-To change the level, open `agent_access.yaml` in any text editor, change
-`level:` (and `confirmed_by:` or `dataset_type:` as the table says), save,
+To change a setting, open `agent_access.yaml` in any text editor, change
+`ai_use:` or `level:` (and `confirmed_by:` or `dataset_type:` as the table says), save,
 and tell the agent. A level the file does not justify is lowered
 automatically.
 
@@ -99,13 +116,15 @@ example `~/Projects/my_cgm_study`. The agent creates it with:
 
 Then:
 
-1. Copy your data into the folder as Parquet: one file (for example
+1. Open `agent_access.yaml` and set `ai_use: allowed` (only if item 4 of
+   "Before you start" was yes).
+2. Copy your data into the folder as Parquet: one file (for example
    `cgm.parquet`) or a folder of `.parquet` files. If your data are a CSV
    file, the agent gives you a one-line command to convert it; run it in
    your terminal.
-2. Set the level in `agent_access.yaml` if you want something other than
+3. Set the level in `agent_access.yaml` if you want something other than
    `none`.
-3. Tell the agent, for example: `The data is in the folder as cgm.parquet.
+4. Tell the agent, for example: `The data is in the folder as cgm.parquet.
    The folder is approved for these data. The level is none.`
 
 ## Step 2. Describe your data (the intake)
@@ -216,6 +235,49 @@ original file is never changed. In `results/`, a new folder
 
 `RUN_ON_YOUR_DATA.md` lists every file the programs write.
 
+## If you may not use an AI service
+
+Do the same steps yourself in a terminal; nothing about them needs an
+agent. `RUN_ON_YOUR_DATA.md` explains each step in full. In short, from the
+repository folder, with your project folder at `~/Projects/my_cgm_study`
+(outside the repository, in storage approved for the data) and your data in
+it as `cgm.parquet`:
+
+1. Create the folder and copy the questions about your data:
+
+   ```bash
+   mkdir -p ~/Projects/my_cgm_study/results
+   cp examples/synthetic_setup/analyst_intake.csv ~/Projects/my_cgm_study/
+   ```
+
+2. Open `~/Projects/my_cgm_study/analyst_intake.csv` in a spreadsheet or
+   text editor and replace every answer in the `answer` column (the copy
+   holds the answers for the synthetic example) (the table in section 2 of
+   `RUN_ON_YOUR_DATA.md` says what each answer means). `input_path` is
+   `cgm.parquet` and `output_directory` is `results`.
+3. Generate the settings file, then read `intake_review.generated.yaml`:
+
+   ```bash
+   Rscript analysis/scripts/generate_profile_from_intake.R ~/Projects/my_cgm_study/analyst_intake.csv
+   ```
+
+4. Audit and decide. Nothing is changed or cleaned:
+
+   ```bash
+   Rscript analysis/scripts/audit_decide_clean.R ~/Projects/my_cgm_study/dataset_profile.generated.yaml
+   ```
+
+   Exit status 3 means a person must review: read `quality_report.md` and
+   `cleaning_decision.md` in the new folder under `results/`.
+5. Approve and clean, with your own name:
+
+   ```bash
+   Rscript analysis/scripts/audit_decide_clean.R ~/Projects/my_cgm_study/dataset_profile.generated.yaml --approved-by "Your Name" --approval-note "Read the review packet on DATE"
+   ```
+
+   The cleaned copy and its report are in the new `cgm-cleaning-...`
+   folder under `results/` (step 7 above lists the files).
+
 ## When something goes wrong
 
 Tell the agent what happened, or paste the message (no data). It will:
@@ -237,6 +299,10 @@ Tell the agent what happened, or paste the message (no data). It will:
 - **Can I stop and continue later?** Yes. Everything is saved in the
   project folder. Start the agent again in the repository folder and tell it
   the project folder; it continues from where the results show you are.
+- **The agent says "Stopped: agent_access.yaml has ai_use".** The
+  project folder does not say that these data may be used with an AI
+  service. If they may, set `ai_use: allowed`; if not, follow
+  [If you may not use an AI service](#if-you-may-not-use-an-ai-service).
 - **Can I use another agent or none?** Yes. `RUN_ON_YOUR_DATA.md` describes
   the same steps by hand.
 - **Before sharing any result,** run the privacy check described in

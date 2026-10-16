@@ -39,6 +39,7 @@ if (length(positional) != 1L) {
 project_dir <- normalizePath(path.expand(positional[[1]]), mustWork = TRUE)
 max_rows <- as.numeric(parsed$options[["max-rows"]] %||% "1000000")
 access <- read_agent_access(project_dir)
+stop_unless_ai_use_allowed(access, "describe_cgm_source")
 min_cell <- access$min_cell
 
 # --- Locate the input -------------------------------------------------------

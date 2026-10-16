@@ -36,6 +36,7 @@ rule <- toupper(parsed$options$rule)
 n_cases <- as.integer(parsed$options$n %||% "5")
 minutes <- as.numeric(parsed$options$minutes %||% "30")
 access <- read_agent_access(project_dir)
+stop_unless_ai_use_allowed(access, "show_flagged_cases")
 runs <- locate_project_runs(project_dir)
 header <- agent_header(access, paste0("Example cases of ", rule))
 if (is.null(runs$audit)) {

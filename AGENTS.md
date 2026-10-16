@@ -11,6 +11,12 @@ steps in `docs/AGENT_WORKFLOW.md`, one skill per step: `cgm-start`,
 
 ## Rules for any work on a user's CGM data
 
+0. **First, may these data be used with an AI service at all?** Ask before
+   anything else: even at level none you see the column names, paths and
+   answers the user gives you. If the answer is no or not sure, or a script
+   prints "Stopped: agent_access.yaml has ai_use", stop working on the
+   data: do not look for another way in, and give the user the steps of
+   `docs/RUN_ON_YOUR_DATA.md` to run themselves (skill `cgm-start`).
 1. **What you may see.** The project folder's `agent_access.yaml` sets it
    (none, summaries, records). Run the pipeline through
    `run_for_agent.R` and learn about the data only from what these scripts

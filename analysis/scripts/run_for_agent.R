@@ -31,6 +31,7 @@ if (length(arguments) != 2L || !arguments[[2]] %in% c("profile", "audit")) {
 project_dir <- normalizePath(path.expand(arguments[[1]]), mustWork = TRUE)
 step <- arguments[[2]]
 access <- read_agent_access(project_dir)
+stop_unless_ai_use_allowed(access, "run_for_agent")
 rscript <- file.path(R.home("bin"), "Rscript")
 
 log_dir <- file.path(project_dir, "agent_logs")

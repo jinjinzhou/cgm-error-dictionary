@@ -55,8 +55,8 @@ make_data <- function(path) {
   write_parquet(d, path)
 }
 
-set_access <- function(project, level, dataset_type = "real", confirmed_by = "") {
-  yaml::write_yaml(list(agent_access = list(level = level, dataset_type = dataset_type,
+set_access <- function(project, level, dataset_type = "real", confirmed_by = "", ai_use = "allowed") {
+  yaml::write_yaml(list(agent_access = list(ai_use = ai_use, level = level, dataset_type = dataset_type,
     confirmed_by = confirmed_by, confirmed_on = "", min_cell = 11L)),
     file.path(project, "agent_access.yaml"))
 }
@@ -75,7 +75,29 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   check("init starts at level none", identical(access$level, "none"))
   check("init refuses a folder inside the repository",
         run("init_cgm_project.R", file.path(repo_root, "tmp-project"))$status != 0)
+  check("init starts with ai_use unconfirmed", identical(access$ai_use, "unconfirmed"))
   make_data(file.path(project, "cgm.parquet"))
+
+  cat("Step 0: may the data be used with an AI service\n")
+  # Until the user sets ai_use: allowed, every agent script stops (exit 6)
+  # before reading anything, whatever the level.
+  for (script in list(list("describe_cgm_source.R", project),
+                      list("run_for_agent.R", c(project, "profile")),
+                      list("summarize_run_for_agent.R", project),
+                      list("query_flagged_cases.R", c(project, "--rule", "VALUE-004")),
+                      list("show_flagged_cases.R", c(project, "--rule", "VALUE-004", "--no-open")))) {
+    r <- run(script[[1]], script[[2]])
+    check(paste0(script[[1]], " stops while ai_use is unconfirmed"),
+          r$status == 6 && grepl("ai_use: unconfirmed", r$text) && !grepl("reading_time_utc", r$text))
+  }
+  check("nothing was written while ai_use was unconfirmed",
+        !file.exists(file.path(project, "source_description.yaml")))
+  set_access(project, "summaries", confirmed_by = "Test Steward", ai_use = "not_allowed")
+  r <- run("describe_cgm_source.R", project)
+  check("ai_use not_allowed stops even at level summaries", r$status == 6 && grepl("may not be used", r$text))
+  set_access(project, "records", dataset_type = "synthetic", ai_use = "unconfirmed")
+  check("synthetic data count as allowed", run("describe_cgm_source.R", project)$status == 0)
+  set_access(project, "none")
 
   cat("Step 2: describe the source\n")
   r <- run("describe_cgm_source.R", project)

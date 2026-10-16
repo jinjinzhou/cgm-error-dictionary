@@ -28,6 +28,7 @@ if (length(parsed$positional) != 1L) {
 }
 project_dir <- normalizePath(path.expand(parsed$positional[[1]]), mustWork = TRUE)
 access <- read_agent_access(project_dir)
+stop_unless_ai_use_allowed(access, "query_flagged_cases")
 k <- access$min_cell
 runs <- locate_project_runs(project_dir)
 header <- agent_header(access, "Findings, counted")

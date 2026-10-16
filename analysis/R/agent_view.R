@@ -5,6 +5,7 @@
 # A project folder holds agent_access.yaml, written by init_cgm_project.R:
 #
 #   agent_access:
+#     ai_use: unconfirmed  # unconfirmed | allowed | not_allowed
 #     level: none          # none | summaries | records
 #     dataset_type: real   # real | synthetic
 #     confirmed_by: ""     # who confirmed that summaries may be shown
@@ -16,6 +17,13 @@
 # summaries  shapes and counts, counts below min_cell suppressed, no
 #            identifiers, no single timestamp or value; needs confirmed_by
 # records    everything, including example cases; synthetic data only
+#
+# ai_use comes first. Even at level none, an AI service sees the column
+# names, paths and answers the user gives it, so the agent works on a
+# project only when the user has set ai_use: allowed (the data steward or
+# the data use terms permit this AI service with these data). Synthetic
+# data count as allowed. Otherwise every agent script stops before reading
+# anything, and the user follows docs/RUN_ON_YOUR_DATA.md instead.
 #
 # A level the file does not justify is lowered, never raised: summaries
 # without confirmed_by becomes none, and records on real data becomes
@@ -29,6 +37,7 @@ AGENT_ACCESS_LEVELS <- c("none", "summaries", "records")
 
 agent_access_template <- function() {
   list(agent_access = list(
+    ai_use = "unconfirmed",
     level = "none",
     dataset_type = "real",
     confirmed_by = "",
@@ -43,6 +52,7 @@ read_agent_access <- function(project_dir) {
     access <- agent_access_template()$agent_access
     access$note <- note
     access$requested_level <- "none"
+    access$ai_use_allowed <- FALSE
     access
   }
   if (!file.exists(path)) {
@@ -55,6 +65,8 @@ read_agent_access <- function(project_dir) {
   requested <- tolower(as.character(raw$level %||% "none"))[[1]]
   if (!requested %in% AGENT_ACCESS_LEVELS) requested <- "none"
   dataset_type <- tolower(as.character(raw$dataset_type %||% "real"))[[1]]
+  ai_use <- tolower(trimws(as.character(raw$ai_use %||% "unconfirmed")[[1]]))
+  if (!ai_use %in% c("unconfirmed", "allowed", "not_allowed")) ai_use <- "unconfirmed"
   confirmed <- nzchar(trimws(as.character(raw$confirmed_by %||% "")[[1]]))
   min_cell <- suppressWarnings(as.integer(raw$min_cell %||% 11L)[[1]])
   if (is.na(min_cell) || min_cell < 1L) min_cell <- 11L
@@ -78,6 +90,9 @@ read_agent_access <- function(project_dir) {
     level = level,
     requested_level = requested,
     dataset_type = dataset_type,
+    ai_use = ai_use,
+    ai_use_allowed = identical(ai_use, "allowed") ||
+      (identical(dataset_type, "synthetic") && !identical(ai_use, "not_allowed")),
     confirmed_by = as.character(raw$confirmed_by %||% ""),
     confirmed_on = as.character(raw$confirmed_on %||% ""),
     min_cell = min_cell,
@@ -171,6 +186,24 @@ agent_header <- function(access, title) {
 }
 
 emit <- function(lines) cat(paste0(lines, collapse = "\n"), "\n", sep = "")
+
+# Every agent script calls this before it reads anything from the project.
+# Exit status 6: the agent may not work on these data.
+stop_unless_ai_use_allowed <- function(access, title) {
+  if (isTRUE(access$ai_use_allowed)) return(invisible(TRUE))
+  state <- access$ai_use %||% "unconfirmed"
+  emit(c(
+    paste0("# ", title),
+    paste0("Stopped: ", AGENT_ACCESS_FILE, " has ai_use: ", state, ". Nothing was read."),
+    if (identical(state, "not_allowed"))
+      "These data may not be used with an AI service." else
+      paste0("Using an AI service with these data has not been confirmed. Only the user ",
+             "sets ai_use: allowed, after the data steward (or the data use terms) ",
+             "allows this AI service with these data."),
+    "Without an agent, the same steps are in docs/RUN_ON_YOUR_DATA.md."
+  ))
+  quit(save = "no", status = 6L)
+}
 
 # The project's results folder, its latest audit run and latest cleaning run.
 locate_project_runs <- function(project_dir) {
