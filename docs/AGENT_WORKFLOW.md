@@ -67,11 +67,26 @@ In a terminal, go to the repository folder and start the agent:
 
 ```bash
 cd cgm-error-dictionary
-claude          # or: codex
+claude
 ```
 
-The first time, Claude Code asks whether you trust this folder: answer yes,
-so that the project's settings apply.
+(For Codex, type `codex` instead of `claude`.) The first time, Claude Code
+asks whether you trust this folder: answer yes, so that the project's
+settings apply.
+
+Codex may write only inside the folder it was started in, so it asks your
+permission each time it writes to the project folder. To avoid that, create
+the project folder first and start Codex with it:
+
+```bash
+mkdir -p ~/Projects/my_cgm_study
+codex --add-dir ~/Projects/my_cgm_study
+```
+
+Codex follows the same instructions as Claude Code, but Claude Code's
+settings and guard (which stop the agent from reading data files directly
+or running the approval) do not apply to it: with Codex, these rest on the
+agent following its instructions. In our tests it did.
 
 Type `/cgm-start` (Claude Code) or `Start the CGM cleaning workflow`
 (Codex). The agent asks where your project folder should be. Choose a

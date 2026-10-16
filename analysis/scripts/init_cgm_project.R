@@ -42,6 +42,8 @@ if (file.exists(intake_path)) {
   )
   template$answer <- ""
   template$answer[template$field == "output_directory"] <- "results"
+  # The folder name as the project name; the user can change it.
+  template$answer[template$field == "project_name"] <- basename(project_dir)
   utils::write.csv(template, intake_path, row.names = FALSE, na = "")
   written <- c(written, "analyst_intake.csv")
 }
