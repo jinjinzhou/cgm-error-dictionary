@@ -1,6 +1,6 @@
 checklist:
   id: cgm-data-quality-checklist
-  version: 0.2.10
+  version: 0.3.0
   schema_version: 0.2.0
   title: Continuous Glucose Monitoring Data Quality Taxonomy and Action Checklist
   created: 2026-07-30
@@ -1105,3 +1105,8 @@ change_log:
     change: First release of the dictionary in its own repository. Implementation status now describes this repository only (implemented or proposed). VALUE-005 defines neighbors as readings within 15 minutes on either side, and a 39 or 401 is supported when at least one neighbor is within 60 mg/dL of the device cap (40 for a 39, 400 for a 401). ID-002 accepts any stable device, sensor, transmitter, observation, or upload lineage identifier. ANALYSIS-005 requires nondefault detrending, smoothing, filtering, clipping, or winsorization to be declared and sensitivity-tested. PRIVACY-001 is a fail-closed release preflight over a checksum manifest, explicit risk declarations, blocked file types, and bounded text-pattern scans. DUP-004 is an exact, regular-cadence, nonoverlapping two-window signature.
     rationale: A row-count neighbor window cannot fire once missing-glucose rows are removed, and it does not test closeness to the cap. Lineage fields differ across repositories (Williamson et al.). Detrending changes CGM-derived metrics (AGATA). An automated privacy scan cannot replace institutional review. With 12 five-minute readings, an overlapping five-minute shift collapses to a periodic or flatline pattern.
     compatibility: minor_schema_revision
+  - version: 0.3.0
+    date: 2026-10-16
+    change: Both audit engines now also run TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, VALUE-005, DUP-004 and COMPLETE-003, all routed to human review, and name the separate program that checks ANALYSIS-001, ANALYSIS-002, PROV-003 and PRIVACY-001. DUP-001 and VALUE-001 compare both clocks when a second clock is mapped, and a second clock that cannot anchor bins runs DUP-002 only. DUP-002 and DUP-003 set no time limit. FILE-003 flags a unit change within a file; VALUE-003 treats the numbers 39 and 401 as Low and High in Dexcom mg/dL exports; COMPLETE-002 measures coverage of a declared analysis window. The evidence registry (version 1.1.0) lists only cited sources.
+    rationale: Entries with tested detectors were reported as having no handler, so their errors never reached the audit report. The dictionary defines exact copies and same-time conflicts on both clocks, and a time limit on two-clock conflicts was a choice of the VHA pipeline, not part of the definition.
+    compatibility: minor_release_audit_findings_extended

@@ -7,6 +7,7 @@ policy:
   compatible_checklist_versions:
     - 0.2.9
     - 0.2.10
+    - 0.3.0
   compatible_audit_runner_versions:
     - 0.2.0
   purpose: >-
