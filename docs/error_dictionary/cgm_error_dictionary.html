@@ -206,7 +206,7 @@ body.hide-code .detector { display: none; }
   <header class="masthead">
     <h1>CGM Error Dictionary</h1>
     <p class="dek">34 named ways real-world continuous glucose monitoring data go wrong, each with a plain definition, a reference detector, a default action, and the evidence behind it. Pick up one entry and drop it into your own pipeline.</p>
-    <p class="meta">Rendered 2026-10-16 from catalog v0.3.0.</p>
+    <p class="meta">Rendered 2026-10-23 from catalog v0.3.0.</p>
   </header>
 
   <div class="coverage">
@@ -219,7 +219,7 @@ body.hide-code .detector { display: none; }
   <div class="howto">
     <div>
       <h2>How to read an entry</h2>
-      <p>The headword line carries the rule's identifier, severity, and certainty. <b>Definite</b> means a stable schema, identity, or domain rule is violated. <b>Probable</b> means a strong artifact signature that still needs context. <b>Possible</b> means it may be physiology; retain or review.</p>
+      <p>The headword line carries the rule's identifier, severity, and certainty. Certainty says how sure the detection is that the condition is present, not whether a reading is wrong; the action is set per entry. <b>Definite</b> means a deterministic check finds the condition (a Low or High code is definite and is kept). <b>Probable</b> means a strong signature that still needs context. <b>Possible</b> means it may be physiology; retain or review.</p>
       <p>Detection and action are separate on purpose. The default action is what the framework does when a rule fires; a probable or possible finding is never deleted automatically.</p>
     </div>
     <div>

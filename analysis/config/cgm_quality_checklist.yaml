@@ -13,15 +13,16 @@ checklist:
   principles:
     - Preserve an immutable raw layer.
     - Separate detection from correction.
-    - Distinguish definite errors from probable artifacts and plausible physiology.
+    - Distinguish conditions that are certainly present from probable artifacts and plausible physiology.
+    - Certainty states how sure the detection is that an entry's condition is present, not that a reading is wrong; each entry sets its own action, and no action follows from certainty alone.
     - Do not silently delete or overwrite observations.
     - Apply identical analysis windows to raw and cleaned data.
     - Declare whether range metrics estimate proportions of readings, bounded duration, or a regularized grid.
     - Report counts and rates by rule, participant, day, device, and source.
     - Record rule versions, parameters, input-output lineage, and sensitivity analyses.
   certainty_levels:
-    definite: Directly violates a stable schema, identity, temporal, or domain rule.
-    probable: Strong artifact signature, but contextual evidence is still required.
+    definite: The condition is present by a deterministic check against a stable schema, identity, time, or value rule. This alone does not make the reading wrong; a Low or High code (VALUE-003) is a definite match and a valid censored reading that is kept.
+    probable: Strong signature of the condition, but contextual evidence is still required to confirm it.
     possible: May be artifact or physiology; retain or review unless independently verified.
   actions:
     - retain
@@ -1107,6 +1108,6 @@ change_log:
     compatibility: minor_schema_revision
   - version: 0.3.0
     date: 2026-10-16
-    change: Both audit engines now also run TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, VALUE-005, DUP-004 and COMPLETE-003, all routed to human review, and name the separate program that checks ANALYSIS-001, ANALYSIS-002, PROV-003 and PRIVACY-001. DUP-001 and VALUE-001 compare both clocks when a second clock is mapped, and a second clock that cannot anchor bins runs DUP-002 only. DUP-002 and DUP-003 set no time limit. FILE-003 flags a unit change within a file; VALUE-003 treats the numbers 39 and 401 as Low and High in Dexcom mg/dL exports; COMPLETE-002 measures coverage of a declared analysis window. The evidence registry (version 1.1.0) lists only cited sources.
-    rationale: Entries with tested detectors were reported as having no handler, so their errors never reached the audit report. The dictionary defines exact copies and same-time conflicts on both clocks, and a time limit on two-clock conflicts was a choice of the VHA pipeline, not part of the definition.
+    change: Both audit engines now also run TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, VALUE-005, DUP-004 and COMPLETE-003, all routed to human review, and name the separate program that checks ANALYSIS-001, ANALYSIS-002, PROV-003 and PRIVACY-001. DUP-001 and VALUE-001 compare both clocks when a second clock is mapped, and a second clock that cannot anchor bins runs DUP-002 only. DUP-002 and DUP-003 set no time limit. FILE-003 flags a unit change within a file; VALUE-003 treats the numbers 39 and 401 as Low and High in Dexcom mg/dL exports; COMPLETE-002 measures coverage of a declared analysis window. The evidence registry (version 1.1.0) lists only cited sources. Certainty now states how sure the detection is that the condition is present, not that a reading is wrong; actions remain set per entry.
+    rationale: Entries with tested detectors were reported as having no handler, so their errors never reached the audit report. The dictionary defines exact copies and same-time conflicts on both clocks, and a time limit on two-clock conflicts was a choice of the VHA pipeline, not part of the definition. A definite match such as a Low or High code is a valid censored reading, not an error to remove.
     compatibility: minor_release_audit_findings_extended

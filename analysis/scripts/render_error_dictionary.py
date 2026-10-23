@@ -447,7 +447,7 @@ body.hide-code .detector {{ display: none; }}
   <div class="howto">
     <div>
       <h2>How to read an entry</h2>
-      <p>The headword line carries the rule's identifier, severity, and certainty. <b>Definite</b> means a stable schema, identity, or domain rule is violated. <b>Probable</b> means a strong artifact signature that still needs context. <b>Possible</b> means it may be physiology; retain or review.</p>
+      <p>The headword line carries the rule's identifier, severity, and certainty. Certainty says how sure the detection is that the condition is present, not whether a reading is wrong; the action is set per entry. <b>Definite</b> means a deterministic check finds the condition (a Low or High code is definite and is kept). <b>Probable</b> means a strong signature that still needs context. <b>Possible</b> means it may be physiology; retain or review.</p>
       <p>Detection and action are separate on purpose. The default action is what the framework does when a rule fires; a probable or possible finding is never deleted automatically.</p>
     </div>
     <div>

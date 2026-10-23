@@ -141,8 +141,9 @@ Rscript analysis/scripts/audit_decide_clean.R ~/Projects/my_cgm_audit/dataset_pr
   --approved-by "Your Name" --approval-note "Read the review packet on 2026-10-09"
 ```
 
-Only definite errors inside the policy's limits are removed. Everything else
-stays and is listed for review. The cleaning step writes a new folder with:
+Only the entries the cleaning policy lists, within its limits, change data;
+being definite is not enough. Low and High readings (VALUE-003) are kept,
+with their original code. Everything else stays and is listed for review. The cleaning step writes a new folder with:
 
 - `observations_cleaned.parquet`, the cleaned copy
 - `cleaning_log.parquet`, one row per excluded or standardized record, with
