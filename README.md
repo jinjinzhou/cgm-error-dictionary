@@ -96,7 +96,7 @@ whether your data may be used with an AI service at all.
 
 | Path | What it holds |
 |---|---|
-| `analysis/config/cgm_quality_checklist.yaml` | The governed rule catalog: identifiers, signatures, parameters, actions, certainty, severity, status |
+| `analysis/config/cgm_quality_checklist.yaml` | The governed rule catalog: identifiers, signatures, parameters, actions, certainty, severity (provisional), status |
 | `analysis/config/rule_verification.yaml` | Which test verifies each rule, and what it does not show |
 | `analysis/config/rule_evidence_basis.yaml` | The external evidence behind each rule |
 | `analysis/config/evidence_registry.yaml` | The published sources the dictionary cites |

@@ -51,6 +51,9 @@ checklist:
     - record_or_file
     - record_pair
     - within_bin_group
+  # Provisional: severity grades were assigned by the project team from each
+  # entry's clinical_risk, without validated criteria or quantitative
+  # thresholds. They are reported but do not determine any action.
   severities:
     critical: The finding can invalidate the dataset, pipeline, privacy protection, or a core clinical interpretation.
     high: The finding can materially bias important analyses or participant classifications.
@@ -1108,6 +1111,6 @@ change_log:
     compatibility: minor_schema_revision
   - version: 0.3.0
     date: 2026-10-16
-    change: Both audit engines now also run TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, VALUE-005, DUP-004 and COMPLETE-003, all routed to human review, and name the separate program that checks ANALYSIS-001, ANALYSIS-002, PROV-003 and PRIVACY-001. DUP-001 and VALUE-001 compare both clocks when a second clock is mapped, and a second clock that cannot anchor bins runs DUP-002 only. DUP-002 and DUP-003 set no time limit. FILE-003 flags a unit change within a file; VALUE-003 treats the numbers 39 and 401 as Low and High in Dexcom mg/dL exports; COMPLETE-002 measures coverage of a declared analysis window. The evidence registry (version 1.1.0) lists only cited sources. Certainty now states how sure the detection is that the condition is present, not that a reading is wrong; actions remain set per entry.
+    change: Both audit engines now also run TIME-003, DUP-002, DUP-003, TIME-004, BIN-001, VALUE-005, DUP-004 and COMPLETE-003, all routed to human review, and name the separate program that checks ANALYSIS-001, ANALYSIS-002, PROV-003 and PRIVACY-001. DUP-001 and VALUE-001 compare both clocks when a second clock is mapped, and a second clock that cannot anchor bins runs DUP-002 only. DUP-002 and DUP-003 set no time limit. FILE-003 flags a unit change within a file; VALUE-003 treats the numbers 39 and 401 as Low and High in Dexcom mg/dL exports; COMPLETE-002 measures coverage of a declared analysis window. The evidence registry (version 1.1.0) lists only cited sources. Certainty now states how sure the detection is that the condition is present, not that a reading is wrong; actions remain set per entry. Severity grades are marked provisional.
     rationale: Entries with tested detectors were reported as having no handler, so their errors never reached the audit report. The dictionary defines exact copies and same-time conflicts on both clocks, and a time limit on two-clock conflicts was a choice of the VHA pipeline, not part of the definition. A definite match such as a Low or High code is a valid censored reading, not an error to remove.
     compatibility: minor_release_audit_findings_extended
