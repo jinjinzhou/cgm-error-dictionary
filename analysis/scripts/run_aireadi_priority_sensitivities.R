@@ -583,7 +583,7 @@ validation_checks <- list(
     all(canonical[glucose_censor == "high", glucose_mg_dl] ==
       config$analysis$glucose$primary_censor_mapping$high),
   sensor_assets_are_pseudonymized = all(grepl(
-    "^(sensor_asset_[0-9]{2}|missing_sensor_asset)$",
+    "^(sensor_asset_[0-9]{2,}|missing_sensor_asset)$",
     canonical$sensor_asset
   )),
   value005_candidate_count_reconciles =
