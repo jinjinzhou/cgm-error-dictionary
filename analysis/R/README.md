@@ -19,4 +19,4 @@ Function libraries. Nothing here runs on its own: programs in
 | `cgm_interpolation_checks.R`, `cgm_idempotence.R` | outside the audit | ANALYSIS-002 on resampled data; PROV-003 by comparing two runs |
 | `cgm_coverage_checks.R`, `cgm_unit_checks.R` | both audit engines | COMPLETE-002 window coverage; FILE-003 unit-switch screen |
 | `cgm_time_semantics.R`, `cgm_patient_sensitivity.R`, `dup004_benchmark.R` | paper sensitivity scripts, `validate_cgm_configuration.R`, tests, benchmarks | TIME-002 transmitter-clock comparison, VALUE-005 sensitivity, DUP-004 benchmark; not called by the audit engines |
-| `censored_handling_prespec.R` | paper, section 6 | The Low/High derivation |
+| `censored_handling_prespec.R` | `censored_handling_prespec_test.R` (the VHA scripts that used it are not included) | Section 6: metrics without Low and High readings, derived from per-patient counts |

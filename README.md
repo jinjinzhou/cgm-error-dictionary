@@ -123,12 +123,15 @@ storage outside this repository (the `.gitignore` blocks Parquet files and
 | Supplement section 4: test with injected errors | `analysis/scripts/run_aireadi_benchmark.R` |
 | Supplement section 4: isolated Low and High readings (VALUE-005), COMPLETE-003 | `analysis/scripts/run_aireadi_priority_sensitivities.R` |
 | Section 5: public datasets (Table 1, Tables S4 and S5) | `analysis/scripts/profile_public_cgm_source.R`, `convert_public_cgm_datasets.R`, `run_reference_detectors_public.R`, `summarize_public_audit.py` |
-| Section 6: dropping Low and High readings (AI-READI) | `analysis/scripts/run_censor_mapping_sensitivity.R`, then `summarize_censored_handling_prespec.R` (derivation in `analysis/R/censored_handling_prespec.R`) |
+| Section 6: dropping Low and High readings (AI-READI) | `analysis/scripts/run_censor_mapping_sensitivity.R`, then `summarize_censored_handling_prespec.R` |
 | Figure S2 | `analysis/scripts/draw_figure_s2_clock_conflict_example.R` (invented readings) |
 | Section 2: optional assistant | `.claude/agents/cgm-data-cleaner.md` (Claude Code), `.codex/agents/cgm-data-cleaner.toml` (Codex) |
 
 The VHA analyses ran inside the VA computing environment and are not included,
 nor is Figure 3, which combines AI-READI with VA results.
+The VHA part of section 6 derived the metrics without Low and High readings
+from per-patient counts; that derivation is `analysis/R/censored_handling_prespec.R`,
+tested on invented readings by `analysis/tests/censored_handling_prespec_test.R`.
 
 Run order: a script listed later needs the output of an earlier one, except
 where noted.
