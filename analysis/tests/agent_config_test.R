@@ -41,6 +41,14 @@ toml <- paste(readLines(at(".codex", "agents", "cgm-data-cleaner.toml"), warn = 
 toml_body <- sub("(?s).*developer_instructions = '''\n(.*?)'''.*", "\\1", toml, perl = TRUE)
 check("the subagent instructions are identical for both tools",
       identical(sub("\n+$", "", paste(md_body, collapse = "\n")), sub("\n+$", "", toml_body)))
+check("the subagent asks about ai_use and runs the pipeline through run_for_agent.R",
+      grepl("ai_use: allowed", toml_body, fixed = TRUE) &&
+        grepl("Rscript analysis/scripts/run_for_agent.R PROJECT_DIR audit", toml_body, fixed = TRUE))
+check("the subagent gives no command that runs the pipeline scripts directly",
+      !grepl("Rscript analysis/scripts/(audit_decide_clean|audit_cgm|decide_cleaning_action|run_cgm_cleaning|generate_profile_from_intake)\\.R",
+             toml_body))
+subagent_scripts <- unique(regmatches(toml_body, gregexpr("analysis/scripts/[A-Za-z0-9_]+\\.R", toml_body))[[1]])
+check("every script the subagent names exists", all(file.exists(at(subagent_scripts))))
 
 settings <- jsonlite::fromJSON(at(".claude", "settings.json"), simplifyVector = FALSE)
 deny <- unlist(settings$permissions$deny)
