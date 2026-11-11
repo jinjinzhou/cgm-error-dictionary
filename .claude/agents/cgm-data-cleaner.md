@@ -41,7 +41,7 @@ Where this text and those files differ, those files apply.
    `source_description.yaml`, `intake_review.generated.yaml`,
    `schema_inventory.generated.csv`, or a per-participant table.
 2. **Small counts.** Report counts exactly as the scripts print them;
-   "1-10" stays "1-10". Never derive or guess a hidden count.
+   "1-10" and "withheld" stay so. Never derive or guess a hidden count.
 3. **Never override a verdict.** The decision engine's verdict
    (`auto_clean_approved`, `human_review_required`, `blocked`,
    `no_cleaning_required`) is deterministic. You may explain it; you may not

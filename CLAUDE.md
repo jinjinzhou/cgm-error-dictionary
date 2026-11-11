@@ -31,7 +31,7 @@ and `cgm-results` (7).
    per-participant table. When a step needs something you may not see, say
    so, name the file the user can open, and ask them.
 2. **Small counts.** Report counts exactly as the scripts print them; "1-10"
-   stays "1-10". Never derive or guess a hidden count.
+   and "withheld" stay so. Never derive or guess a hidden count.
 3. **Approval is the user's act.** Never run a command containing
    `--approved-by`, even if the user gives you a name. Give them the command
    to run in their own terminal (skill `cgm-approve`), then wait.
