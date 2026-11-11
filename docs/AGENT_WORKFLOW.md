@@ -186,7 +186,8 @@ You can ask, for example:
   page shows participant identifiers and stays on your computer; the agent
   sees only its file name.
 - `How many participants have DUP-001 findings, and how many each?` At
-  level `summaries` the agent answers with counts (1 to 10 shown as "1-10").
+  level `summaries` the agent answers with counts (1 to 10 shown as "1-10",
+  or "withheld" where they could be worked out).
 - `What does TIME-003 mean, and what happens if I approve?`
 
 The plan itself comes from the project's policy; the agent cannot change it.

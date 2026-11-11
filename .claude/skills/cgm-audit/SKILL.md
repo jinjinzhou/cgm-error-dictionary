@@ -20,7 +20,7 @@ description: Step 3 of the CGM workflow - run the audit and the cleaning decisio
      unblock it. If the cause is in the intake, go back to `cgm-intake`.
    - 5: report it as a bug (see `cgm-results`).
 4. At level `summaries`, give the overall status, the entries with findings
-   (counts exactly as printed: "1-10" stays "1-10"), and the entries not
+   (counts exactly as printed: "1-10" and "withheld" stay so), and the entries not
    checked with their reasons. At level `none`, say that you cannot see the
    results and ask the user to open `quality_report.md` and
    `cleaning_decision.md` (the script prints their paths).
