@@ -5,7 +5,7 @@
 # one the intake generator selects for inputs above one million rows.
 #
 # Covers:
-#   1. With a named approval, the partitioned engine produces the same cleaned
+#   1. With a reviewer's approval, the partitioned engine produces the same cleaned
 #      layer and cleaning log as the in-memory engine, with MD5 and with
 #      metadata input fingerprints.
 #   2. Without approval the partitioned pipeline stops for review (exit 3).

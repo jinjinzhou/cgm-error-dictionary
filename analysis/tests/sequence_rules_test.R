@@ -10,7 +10,7 @@
 #      repository fixtures and on a two-clock data set.
 #   2. End to end, both engines (in_memory and partitioned_hash) report the
 #      same findings for every rule, with the expected counts.
-#   3. The human-review gate is unchanged: without a named approval nothing is
+#   3. The human-review gate is unchanged: without a reviewer's approval nothing is
 #      cleaned, and with one only the approved automatic plan is applied. No
 #      record flagged only by these rules is removed.
 #   4. Without a mapped second clock, DUP-002 and DUP-003 are reported as not
@@ -258,7 +258,7 @@ stopifnot(
   !length(list.files(file.path(fixture$directory, "results"), pattern = "^cgm-cleaning-")),
   identical(unname(tools::md5sum(fixture$data_path)), input_md5)
 )
-# With a named approval only the automatic plan is applied: the one TIME-001
+# With a reviewer's approval only the automatic plan is applied: the one TIME-001
 # record is excluded and Low is standardized; every record flagged by the
 # sequence rules stays in the cleaned layer.
 expect_status(run_script(

@@ -10,7 +10,7 @@
 #      refuses without --approved-by and completes with it.
 #   3. Unsigned policy gate: draft policy downgrades an automatic verdict.
 #   4. Stop-class blocker: a failed PROV rule -> blocked; cleaning refuses
-#      even with a named approval.
+#      even with a reviewer's approval.
 #   5. Tamper guard: an audit artifact edited after the decision -> refusal.
 #   6. Fingerprint guard: input data changed after the audit -> refusal.
 
@@ -239,7 +239,7 @@ stopifnot(all(
 ))
 cat("  passed\n")
 
-cat("Test 2: burden gate requires and records a named human approval (not a blank name)\n")
+cat("Test 2: burden gate requires and records a designated reviewer's approval (not a blank name)\n")
 dense <- make_dataset(file.path(test_root, "dense"), dense_errors = TRUE)
 dense_pipeline <- run_script(
   "audit_decide_clean.R",
@@ -332,7 +332,7 @@ stopifnot(
 )
 cat("  passed\n")
 
-cat("Test 4: a failed stop-class rule blocks even a named approval\n")
+cat("Test 4: a failed stop-class rule blocks even a reviewer's approval\n")
 blocked_run <- file.path(test_root, "blocked-audit")
 stopifnot(dir.create(blocked_run, recursive = TRUE))
 stopifnot(all(file.copy(

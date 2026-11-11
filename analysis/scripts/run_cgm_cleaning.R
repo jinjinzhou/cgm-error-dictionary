@@ -57,7 +57,7 @@ while (argument_index <= length(arguments)) {
     argument_index <- argument_index + 1L
   }
 }
-# A name made only of spaces is not a named approval.
+# A name made only of spaces names no designated reviewer.
 if ("--approved-by" %in% arguments && !nzchar(trimws(approved_by))) {
   stop("--approved-by needs a person's name; it was empty.", call. = FALSE)
 }
@@ -318,7 +318,7 @@ report_lines <- c(
   paste0("- Run: `", run_id, "`"),
   paste0("- Decision: `", decision$id, "` (verdict `", decision$verdict, "`)"),
   paste0("- Approval: ", if (nzchar(approved_by)) {
-    paste0("named human approval by ", approved_by)
+    paste0("approved by ", approved_by, ", the designated reviewer")
   } else {
     "automatic, inside the signed policy envelope"
   }),

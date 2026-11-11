@@ -14,7 +14,7 @@
 #      Entries checked outside the audit say where, not "no handler".
 #   4. The human-review gate is unchanged: DUP-004 routes to human review,
 #      COMPLETE-003 is carried forward as an analysis review item, and with a
-#      named approval only the TIME-001 record is removed; no record flagged
+#      designated reviewer's approval only the TIME-001 record is removed; no record flagged
 #      by these rules is.
 
 suppressPackageStartupMessages({

@@ -14,7 +14,7 @@ dictionary.
 
 Three parts: **the dictionary** (what can go wrong in CGM data), **the
 pipeline** (code that checks a dataset against the dictionary and, with a
-named approval, cleans a copy), and **the evidence** (tests, examples, and the
+a designated reviewer's approval, cleans a copy), and **the evidence** (tests, examples, and the
 scripts behind the paper).
 
 ```text
@@ -40,7 +40,8 @@ scripts behind the paper).
                                  the dictionary as a web page, built from config/
 ```
 
-Only eight entries can change data, and only after a named approval: six
+Only eight entries can change data, and only after a designated reviewer
+approves: six
 remove records (TIME-001, VALUE-002, DUP-001, VALUE-001, VALUE-004, ID-001)
 and two standardize values (FILE-003, VALUE-003). Every other entry is
 reported, never applied.

@@ -17,7 +17,7 @@ between each. The other files are its steps, for running one at a time.
 | 2 | `run_cgm_quality_audit_partitioned.R` | Audit engine for large data, one participant bucket at a time |
 | 2 | `preflight_cgm_quality_audit.R` | Checks from the footers alone that a large audit can run |
 | 3 | `decide_cleaning_action.R` | Compares the audit with the cleaning policy; writes the review packet |
-| 4 | (none) | A person approves by adding `--approved-by "Name"` |
+| 4 | (none) | A designated reviewer approves by adding `--approved-by "Name"` |
 | 5 | `run_cgm_cleaning.R` | Writes a cleaned copy and a per-record log, under the approved plan only |
 | 2 to 6 | **`audit_decide_clean.R`** | **The main program** |
 | after a rerun | `check_idempotence.R` | Compares two output folders of the same step; identical apart from run ids and times means the run is reproducible (PROV-003; added by pull request #7) |

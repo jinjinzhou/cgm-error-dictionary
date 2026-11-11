@@ -173,6 +173,7 @@ run and you say so.
   asks why, point them to the approval block; signing it is theirs to do,
   not yours.
 - The cleaning engine refuses on input-fingerprint mismatch, audit-artifact
-  tampering, count drift, and, unless a named approver is recorded, exact
+  tampering, count drift, and, unless a designated reviewer's approval is
+  recorded, exact
   participant-burden overruns. If it refuses, report the reason as
   `summarize_run_for_agent.R` prints it; do not retry with modifications.'''

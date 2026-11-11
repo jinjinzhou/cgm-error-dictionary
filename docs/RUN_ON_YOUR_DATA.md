@@ -452,7 +452,7 @@ never glucose values or identifiers.
 | `cleaning_report.md` | after cleaning | The result in words: approver, rows in, retained, standardized and excluded, and the readings excluded under each entry |
 | `cleaning_manifest.yaml` | after cleaning, or when cleaning stopped at the participant limit | Approver, counts (rows in = retained + excluded), findings left for review, and versions; if cleaning stopped, the reason |
 | `participant_burden.csv` | after cleaning | One row per participant: readings with a valid time, readings excluded, and their share. Names participants |
-| `participant_burden_at_stop.csv` | only when cleaning stopped | The same table, written instead of a cleaned copy when cleaning runs without a named approver and a participant would lose more than the policy allows. Names participants |
+| `participant_burden_at_stop.csv` | only when cleaning stopped | The same table, written instead of a cleaned copy when cleaning runs without a designated reviewer's approval and a participant would lose more than the policy allows. Names participants |
 | `verification_profile.yaml` | after cleaning | The settings for the re-audit of the cleaned copy |
 | `verification/` | after cleaning | The re-audit: a full audit folder, as above |
 

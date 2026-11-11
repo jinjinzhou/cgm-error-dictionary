@@ -10,7 +10,7 @@
 #     precedence, logs every change with the checklist's required audit
 #     fields, and reconciles rows_in = rows_retained + rows_excluded;
 #   - stops before writing when exact participant-level burden exceeds the
-#     policy limit and the run does not carry a named human approval.
+#     policy limit and the run does not carry a designated reviewer's approval.
 
 CLEANING_ENGINE_VERSION <- "0.1.0"
 

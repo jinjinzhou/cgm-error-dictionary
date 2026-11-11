@@ -13,7 +13,7 @@
 #      and the counts equal the reference detectors' counts for every entry
 #      both report (DUP-001, VALUE-001, DUP-002, DUP-003, TIME-004, BIN-001,
 #      VALUE-005).
-#   4. With a named approval, cleaning removes exactly the readings the
+#   4. With a reviewer's approval, cleaning removes exactly the readings the
 #      two-clock keys flag; the input file is unchanged.
 
 suppressPackageStartupMessages({
@@ -189,7 +189,7 @@ stopifnot(
                    check.attributes = FALSE))
 )
 
-cat("Test 4: with a named approval, cleaning removes exactly the flagged readings\n")
+cat("Test 4: with a reviewer's approval, cleaning removes exactly the flagged readings\n")
 fixture <- write_fixture("gate", "in_memory", FALSE)
 input_md5 <- unname(tools::md5sum(fixture$data_path))
 expect_status(run_script("audit_decide_clean.R", fixture$profile_path), 3L)

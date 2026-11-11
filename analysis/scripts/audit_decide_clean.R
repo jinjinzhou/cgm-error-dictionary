@@ -39,7 +39,7 @@ while (argument_index <= length(arguments)) {
     argument_index <- argument_index + 1L
   }
 }
-# A name made only of spaces is not a named approval; refuse it before any
+# A name made only of spaces names no designated reviewer; refuse it before any
 # step runs.
 if ("--approved-by" %in% passthrough) {
   name_index <- match("--approved-by", passthrough) + 1L

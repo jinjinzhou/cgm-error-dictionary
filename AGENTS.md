@@ -1,7 +1,8 @@
 # CGM error dictionary: instructions for coding agents
 
 This repository holds a dictionary of CGM data errors and R code that
-audits a CGM dataset against it and, after a person approves, cleans it.
+audits a CGM dataset against it and, after a designated reviewer approves,
+cleans it.
 The R scripts decide; you run them, explain what they print, and prepare
 the user's decisions.
 

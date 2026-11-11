@@ -12,7 +12,7 @@
 #   3. End to end, offset timestamps are no longer excluded as unparseable,
 #      a spring-forward gap time is excluded as TIME-001 without creating a
 #      duplicate or conflict, and the human-review gate is unchanged: without
-#      a named approval nothing is cleaned.
+#      a reviewer's approval nothing is cleaned.
 #   4. Governed configuration files are ASCII so that they load identically
 #      in non-UTF-8 locales.
 #   5. setup.R installs every non-base package the analysis code loads.
@@ -188,7 +188,7 @@ gap_data <- data.table(
 gap_fixture <- write_fixture("spring_gap", gap_data, "America/Los_Angeles")
 gap_input_md5 <- unname(tools::md5sum(gap_fixture$data_path))
 
-# Without a named approval the repository policy (draft) must stop for review.
+# Without a reviewer's approval the repository policy (draft) must stop for review.
 review_output <- run_script("audit_decide_clean.R", gap_fixture$profile_path)
 expect_status(review_output, 3L)
 gap_summary <- latest_summary(gap_fixture)
@@ -201,7 +201,7 @@ stopifnot(
   ))
 )
 
-# With a named approval only the gap reading is excluded.
+# With a reviewer's approval only the gap reading is excluded.
 approved_output <- run_script(
   "audit_decide_clean.R",
   c(gap_fixture$profile_path, "--approved-by", "deterministic-test-suite")

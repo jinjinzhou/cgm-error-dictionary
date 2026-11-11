@@ -18,7 +18,7 @@ policy:
     pipeline. The engine never upgrades certainty, never invents mechanism,
     and never widens this envelope at run time.
   # Gate condition 8: the policy file itself is the recorded human approval for
-  # the automatic envelope. Until a named approver signs it, the decision
+  # the automatic envelope. Until a designated reviewer signs it, the decision
   # engine downgrades every auto_clean_approved verdict to
   # human_review_required.
   approval:
@@ -53,7 +53,7 @@ verdicts:
   human_review_required: >-
     At least one finding or condition falls outside the approved automatic
     envelope. A proposed plan and review packet are produced; cleaning may
-    proceed only with a recorded named human approval.
+    proceed only with a recorded approval by a designated reviewer.
   auto_clean_approved: >-
     Every modifying finding is inside the approved envelope and below the
     burden limits. The deterministic cleaning engine may run without
