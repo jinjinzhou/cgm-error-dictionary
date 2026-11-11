@@ -482,7 +482,7 @@ arrow::write_parquet(issue_log, file.path(out, "cleaning_log.parquet"))""",
         plain="You cannot say which input, which rule versions, and which parameters produced a given cleaned file.",
         detector="""manifest <- list(
   input_sha256      = digest::digest(file = raw_path, algo = "sha256"),
-  checklist_version = "0.2.9", software_version = ver, run_id = run_id,
+  checklist_version = "0.3.0", software_version = ver, run_id = run_id,
   parameters        = params)
 yaml::write_yaml(manifest, file.path(out, "run_manifest.yaml"))""",
         ml_impact="A model card that cannot name its data lineage cannot be audited.",
