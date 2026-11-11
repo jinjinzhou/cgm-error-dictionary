@@ -125,13 +125,16 @@ suppress_count <- function(x, min_cell = 11L) {
 # withheld counts carry the same label, "withheld", so that the reader
 # cannot tell a small count from a large one withheld with it, and no
 # withheld count can be worked out by subtraction.
-suppress_parts_of_total <- function(counts, min_cell = 11L, remainder = 0) {
+# With hide_total = TRUE (the total itself is withheld), counts are withheld
+# until their sum reaches min_cell even when none is small, so that the
+# total cannot be rebuilt from the shown counts.
+suppress_parts_of_total <- function(counts, min_cell = 11L, remainder = 0, hide_total = FALSE) {
   counts <- suppressWarnings(as.numeric(counts))
   counts[is.na(counts)] <- 0
   small <- counts > 0 & counts < min_cell
   hidden <- small
   hidden_sum <- sum(counts[hidden]) + remainder
-  while (hidden_sum > 0 && hidden_sum < min_cell) {
+  while (hidden_sum < min_cell && (hidden_sum > 0 || hide_total)) {
     candidates <- which(!hidden & counts > 0)
     if (!length(candidates)) break
     j <- candidates[which.min(counts[candidates])]
@@ -141,6 +144,16 @@ suppress_parts_of_total <- function(counts, min_cell = 11L, remainder = 0) {
   out <- suppress_count(counts, min_cell)
   out[hidden] <- "withheld"
   out
+}
+
+# Findings, readings and participants of one entry are printed side by
+# side; the difference of two of them is itself a count (findings minus
+# participants, for example, counts the extra findings of participants with
+# more than one). TRUE when such a difference is from 1 to min_cell - 1, so
+# that the findings and readings (and their percentage) must be withheld.
+counts_too_close <- function(findings, readings, participants, min_cell = 11L) {
+  close <- function(a, b) { d <- abs(a - b); !is.na(d) & d > 0 & d < min_cell }
+  close(findings, participants) | close(readings, participants) | close(findings, readings)
 }
 
 # A share of n, unless the count behind it, or the rest of n, is from 1 to

@@ -96,11 +96,18 @@ if (nrow(found)) {
   lines <- c(lines, "", "Entries with findings or warnings:", "",
     "| Entry | Result | Coverage | Findings | Readings | % of readings | Participants |",
     "|---|---|---|---:|---:|---:|---:|",
-    sprintf("| %s %s | %s | %s | %s | %s | %s | %s |",
-      found$rule_id, found$label, found$result_status, found$execution_coverage,
-      suppress_count(found$finding_count, k), suppress_count(found$affected_records, k),
-      suppress_pct(found$affected_record_pct, found$affected_records, k),
-      suppress_count(found$affected_participants, k)))
+    {
+      # Findings minus participants (or readings) would otherwise give a
+      # small count: withhold findings, readings and their percentage.
+      close <- counts_too_close(found$finding_count, found$affected_records,
+                                found$affected_participants, k)
+      sprintf("| %s %s | %s | %s | %s | %s | %s | %s |",
+        found$rule_id, found$label, found$result_status, found$execution_coverage,
+        ifelse(close, "withheld", suppress_count(found$finding_count, k)),
+        ifelse(close, "withheld", suppress_count(found$affected_records, k)),
+        ifelse(close, "withheld", suppress_pct(found$affected_record_pct, found$affected_records, k)),
+        suppress_count(found$affected_participants, k))
+    })
 }
 not_run <- summary[execution_coverage == "not_executed"]
 if (nrow(not_run)) {
@@ -148,7 +155,17 @@ if (cleaning_matches) {
     # worked out from: rows in - retained = excluded, and excluded minus the
     # other entries gives the hidden entry.
     small <- function(x) x > 0 & x < k
-    hide_totals <- small(excluded) || any(small(part_counts))
+    # A reading matched by two entries is excluded under the first; the plan
+    # counts it under both. Planned minus attributed is then the overlap,
+    # which must not be a small count either.
+    planned <- vapply(parts, function(x) {
+      hit <- Filter(function(item) identical(item$rule_id, x$rule_id),
+                    if (exists("decision")) decision$plan %||% list() else list())
+      if (length(hit)) as.numeric(hit[[1]]$planned_excluded_records %||% NA) else NA_real_
+    }, numeric(1))
+    overlap_small <- !is.na(planned) & small(planned - part_counts)
+    part_hidden <- small(part_counts) | overlap_small
+    hide_totals <- small(excluded) || any(part_hidden)
     withheld <- paste0("withheld (it would reveal a count below ", k, ")")
     lines <- c(lines,
       paste0("Rows in: ", suppress_count(r$rows_in, k),
@@ -156,8 +173,10 @@ if (cleaning_matches) {
              "; excluded: ", if (hide_totals) withheld else suppress_count(excluded, k),
              "; standardized: ", suppress_count(r$rows_standardized, k)),
       "Excluded, by the first entry that matched:",
-      vapply(parts, function(x)
-        sprintf("- %s: %s", x$rule_id, suppress_count(x$excluded_records, k)), character(1)))
+      vapply(seq_along(parts), function(i)
+        sprintf("- %s: %s", parts[[i]]$rule_id,
+                if (overlap_small[[i]]) "withheld" else suppress_count(parts[[i]]$excluded_records, k)),
+        character(1)))
   }
   if (!is.null(manifest$participants_over_limit)) {
     lines <- c(lines, paste0("Participants over the burden limit: ",

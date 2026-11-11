@@ -12,9 +12,11 @@
 #      serial number get no percentiles; the file count, a small number of
 #      missing values, a rare code and a rare time shape cannot be worked
 #      out.
-#   3. query_flagged_cases.R: participants by number of findings and
-#      findings by hour cannot be used to work out a hidden count, and
-#      recorded values that are times get no percentiles.
+#   3. query_flagged_cases.R: participants by number of findings, findings
+#      by hour, and findings next to participants cannot be used to work out
+#      a hidden count, and recorded values that are times get no percentiles.
+#   4. summarize_run_for_agent.R: the plan next to the cleaning's per-entry
+#      counts cannot be used to work out readings matched by two entries.
 
 script_argument <- grep("^--file=", commandArgs(), value = TRUE)
 script_path <- normalizePath(sub("^--file=", "", script_argument[[1]]))
@@ -77,7 +79,11 @@ d <- data.table(
   dt = 20310704 + 0 * seq_len(n),
   clinician = rep(c("Smith", "Jones", "Garcia"), length.out = n),
   mixed_value = c(round(runif(n - 40, 40, 400)), start + seq_len(40)),
-  glucose_fraction = c(rep(100.5, 3), round(runif(n - 3, 40, 400)))
+  glucose_fraction = c(rep(100.5, 3), round(runif(n - 3, 40, 400))),
+  # 16 missing (a share that is printed) and 4 rare codes / 3 rare shapes.
+  kind_many_missing = c(rep(NA_character_, 16), rep("Calibration", 4), rep("EGV", n - 20)),
+  time_many_missing = c(rep(NA_character_, 16), rep("2031/07/04 00:05", 3),
+                        rep("2031-07-04T00:00:00Z", n - 19))
 )
 d$glucose_original[1:15] <- "Low"
 d$glucose_original[16:27] <- "High"
@@ -103,6 +109,8 @@ check("the count next to a rare time shape is withheld",
       !grepl("'597'|: 597", r$text))
 check("missing values cannot be worked out from a code or shape count",
       !grepl("'596'|: 596|'597'|: 597", r$text))
+check("a printed missing share does not let a rare code or shape be worked out",
+      !grepl("'580'|: 580|'581'|: 581", r$text))
 check("sensor numbers, YYYYMMDD dates and clinician names are not shown",
       !grepl("1\\.000000[0-9]e\\+07|10000001|2\\.0310704e\\+07|20310704|Smith|Jones|Garcia", r$text))
 check("a column with some epoch times gets no percentiles",
@@ -119,6 +127,12 @@ yaml::write_yaml(list(output_directory = "results"), file.path(project, "dataset
 yaml::write_yaml(list(output_directory = audit_run), file.path(results, "latest_run.yaml"))
 at_hour <- function(hour, k) as.POSIXct(start + hour * 3600 + seq_len(k), origin = "1970-01-01", tz = "UTC")
 issues <- rbind(
+  # 11 participants with one finding and 1 with two: findings minus
+  # participants would be 1.
+  data.table(rule_id = "DUP-003",
+             patient_id = c(sprintf("R%02d", 1:11), rep("R99", 2)),
+             affected_record_count = 1L, scope = "record",
+             timestamp = at_hour(6, 13), original_value = NA_character_),
   # 11 participants with one finding and 1 with three: the withheld cells
   # must not be pinned down by their total.
   data.table(rule_id = "DUP-002",
@@ -159,9 +173,45 @@ check("findings without a participant identifier: the bands are withheld",
         !grepl("^- 1 finding", r$text))
 check("the number of numeric values is not printed",
       !grepl("45 values|\\(45", r$text))
+r <- run("query_flagged_cases.R", c(project, "--rule", "DUP-003"))
+check("findings minus participants would be small: findings and readings withheld",
+      grepl("Findings: withheld; readings involved: withheld; participants: 12", r$text, fixed = TRUE) &&
+        !grepl("06:13", r$text, fixed = TRUE))
+r <- run("query_flagged_cases.R", project)
+check("the same in the table of all entries",
+      length(line_of(r$text, "^\\| DUP-003 \\| withheld \\| withheld \\| 12 \\|$")) == 1)
 r <- run("query_flagged_cases.R", c(project, "--rule", "TIME-003"))
 check("recorded values that are times get no percentiles",
       grepl("they look like times", r$text, fixed = TRUE) && !grepl("percentile", r$text))
+
+cat("4. summarize_run_for_agent.R\n")
+# 5 readings matched by DUP-001 and VALUE-001 are excluded under DUP-001
+# only: planned 30 minus attributed 25 would show the overlap.
+cleaning_run <- file.path(results, "clean-1")
+dir.create(cleaning_run)
+yaml::write_yaml(list(output_directory = cleaning_run), file.path(results, "latest_cleaning_run.yaml"))
+fwrite(data.table(rows = 1000, valid_participants = 40, quality_status = "failed",
+                  device_profile_id = "x", device_verification_status = "verified"),
+       file.path(audit_run, "dataset_summary.csv"))
+fwrite(data.table(rule_id = c("DUP-001", "VALUE-001"), label = c("a", "b"), result_status = "failed",
+                  execution_coverage = "full", finding_count = c(50, 30), affected_records = c(50, 30),
+                  affected_record_pct = c(5, 3), affected_participants = c(20, 15), status_reason = ""),
+       file.path(audit_run, "quality_summary.csv"))
+yaml::write_yaml(list(verdict = "human_review_required", policy = list(approval_status = "draft"),
+  plan = list(list(rule_id = "DUP-001", action = "exclude", planned_excluded_records = 50),
+              list(rule_id = "VALUE-001", action = "exclude", planned_excluded_records = 30))),
+  file.path(audit_run, "cleaning_decision.yaml"))
+yaml::write_yaml(list(exit_status = 0L, outcome = "completed", cleaning_run_directory = cleaning_run),
+                 file.path(audit_run, "pipeline_summary.yaml"))
+yaml::write_yaml(list(status = "completed", reconciliation = list(rows_in = 1000, rows_retained = 925,
+  rows_excluded = 75, rows_standardized = 0, per_rule_primary_attribution = list(
+    list(rule_id = "DUP-001", excluded_records = 50), list(rule_id = "VALUE-001", excluded_records = 25)))),
+  file.path(cleaning_run, "cleaning_manifest.yaml"))
+r <- run("summarize_run_for_agent.R", project)
+check("summarize ran", r$status == 0 && grepl("## Cleaning", r$text, fixed = TRUE))
+check("an overlap of 5 between plan and attribution is withheld, with the totals",
+      grepl("- VALUE-001: withheld", r$text, fixed = TRUE) && !grepl("- VALUE-001: 25", r$text, fixed = TRUE) &&
+        grepl("excluded: withheld", r$text, fixed = TRUE))
 
 unlink(project, recursive = TRUE)
 if (length(failures)) {

@@ -110,6 +110,12 @@ code_table <- function(values, n_rows) {
 missing_share <- function(missing, n) {
   suppress_share(sum(missing), n, min_cell, "values missing")
 }
+# The rows a reader cannot account for: when the missing share is printed
+# as a number, the missing rows can be worked out from it, so only the
+# present values count; when it is withheld, all rows do.
+rows_unseen <- function(out, n, present) {
+  if (is.numeric(out$missing_share)) length(present) else n
+}
 time_like_numbers <- function(name, x) {
   looks_like_time_column(name) || looks_like_epoch_times(x)
 }
@@ -162,7 +168,7 @@ describe_column <- function(name, x) {
     top <- head(shapes, 5L)
     out$content <- "dates or times written as text"
     out$shapes <- stats::setNames(
-      as.list(suppress_parts_of_total(as.numeric(top), min_cell, n - sum(top))), names(top))
+      as.list(suppress_parts_of_total(as.numeric(top), min_cell, rows_unseen(out, n, present) - sum(top))), names(top))
     out$has_offset_or_zone <- any(grepl("(Z|[+-][0-9]{2}:?[0-9]{2}|UTC)\\s*$", present))
     out$has_am_pm <- any(grepl("[AaPp][Mm]\\s*$", present))
     return(out)
@@ -174,12 +180,12 @@ describe_column <- function(name, x) {
     }
     out$content <- "text that is mostly numbers"
     out$quantiles <- quantiles(as_number)
-    out$non_numeric <- code_table(present[is.na(as_number)], n)
+    out$non_numeric <- code_table(present[is.na(as_number)], rows_unseen(out, n, present))
     return(out)
   }
   if (data.table::uniqueN(present) <= 20L) {
     out$content <- "short text codes"
-    out$values <- code_table(present, n)
+    out$values <- code_table(present, rows_unseen(out, n, present))
     return(out)
   }
   out$content <- "text with many different values; values not shown"

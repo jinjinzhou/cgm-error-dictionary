@@ -54,9 +54,12 @@ if (is.null(parsed$options$rule)) {
   by_rule <- issues[, .(findings = .N, readings = sum(affected_record_count, na.rm = TRUE),
                         participants = uniqueN(patient_id[!is.na(patient_id) & nzchar(patient_id)])),
                     by = rule_id][order(rule_id)]
+  close <- counts_too_close(by_rule$findings, by_rule$readings, by_rule$participants, k)
   emit(c(header, "", "| Entry | Findings | Readings | Participants |", "|---|---:|---:|---:|",
-    sprintf("| %s | %s | %s | %s |", by_rule$rule_id, suppress_count(by_rule$findings, k),
-            suppress_count(by_rule$readings, k), suppress_count(by_rule$participants, k))))
+    sprintf("| %s | %s | %s | %s |", by_rule$rule_id,
+            ifelse(close, "withheld", suppress_count(by_rule$findings, k)),
+            ifelse(close, "withheld", suppress_count(by_rule$readings, k)),
+            suppress_count(by_rule$participants, k))))
   quit(save = "no")
 }
 
@@ -72,12 +75,14 @@ per_participant <- x[!is.na(patient_id) & nzchar(patient_id), .N, by = patient_i
 # so the bands are not shown.
 no_participant <- nrow(x) - sum(per_participant)
 hide_bands <- no_participant > 0 && no_participant < k
+n_readings <- sum(x$affected_record_count, na.rm = TRUE)
+hide_totals <- counts_too_close(nrow(x), n_readings, length(per_participant), k)
 bands <- cut(per_participant, c(0, 1, 5, 20, 100, Inf),
              labels = c("1", "2-5", "6-20", "21-100", "more than 100"))
 band_counts <- table(factor(bands, levels = levels(bands)))
 out <- c(header, "", paste0("## ", rule),
-  paste0("Findings: ", suppress_count(nrow(x), k),
-         "; readings involved: ", suppress_count(sum(x$affected_record_count, na.rm = TRUE), k),
+  paste0("Findings: ", if (hide_totals) "withheld" else suppress_count(nrow(x), k),
+         "; readings involved: ", if (hide_totals) "withheld" else suppress_count(n_readings, k),
          "; participants: ", suppress_count(length(per_participant), k)),
   paste0("Scope of the findings: ", paste(unique(x$scope), collapse = ", ")),
   "", "Participants by number of findings:",
@@ -89,7 +94,8 @@ if (length(hours)) {
   hour_counts <- table(factor(hours, levels = 0:23))
   out <- c(out, "", "Findings by hour of day (UTC):",
     paste(sprintf("%02d:%s", 0:23, suppress_parts_of_total(
-      as.numeric(hour_counts), k, remainder = nrow(x) - sum(hour_counts))), collapse = "  "))
+      as.numeric(hour_counts), k, remainder = nrow(x) - sum(hour_counts),
+      hide_total = hide_totals)), collapse = "  "))
 }
 values <- suppressWarnings(as.numeric(x$original_value))
 values <- values[is.finite(values)]
