@@ -21,8 +21,8 @@
 # ai_use comes first. Even at level none, an AI service sees the column
 # names, paths and answers the user gives it, so the agent works on a
 # project only when the user has set ai_use: allowed (the data steward or
-# the data use terms permit this AI service with these data). Synthetic
-# data count as allowed. Otherwise every agent script stops before reading
+# the data use terms permit this AI service with these data), synthetic
+# data included. Otherwise every agent script stops before reading
 # anything, and the user follows docs/RUN_ON_YOUR_DATA.md instead.
 #
 # A level the file does not justify is lowered, never raised: summaries
@@ -91,8 +91,7 @@ read_agent_access <- function(project_dir) {
     requested_level = requested,
     dataset_type = dataset_type,
     ai_use = ai_use,
-    ai_use_allowed = identical(ai_use, "allowed") ||
-      (identical(dataset_type, "synthetic") && !identical(ai_use, "not_allowed")),
+    ai_use_allowed = identical(ai_use, "allowed"),
     confirmed_by = as.character(raw$confirmed_by %||% ""),
     confirmed_on = as.character(raw$confirmed_on %||% ""),
     min_cell = min_cell,

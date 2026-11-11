@@ -14,7 +14,7 @@ scripts print, and you never run a command containing `--approved-by`.
    Explain in one or two sentences that even at the strictest level the
    service sees the column names, file and folder paths, and the answers
    they give; that the data steward or the data use terms decide; and that
-   synthetic data are always fine.
+   synthetic data are always fine, though `ai_use: allowed` must still be set.
    - **No, or not sure:** do not create a project or run any script on the
      data. Say that the same steps run without an agent, and give them the
      commands of `docs/RUN_ON_YOUR_DATA.md` sections 1 to 5, with their
@@ -37,7 +37,7 @@ scripts print, and you never run a command containing `--approved-by`.
    and relay its "Next" list.
 4. Explain `agent_access.yaml` (the table in `docs/AGENT_WORKFLOW.md`):
    `ai_use` starts at `unconfirmed`, and the user sets it to `allowed`
-   (synthetic data: `dataset_type: synthetic` is enough); `level` starts at
+   (for synthetic data too); `level` starts at
    `none`; the user, not you, may raise it, and `summaries`
    needs the name of whoever confirmed that summaries of these data may be
    shown to this AI service; `records` is for synthetic data only. Tell them

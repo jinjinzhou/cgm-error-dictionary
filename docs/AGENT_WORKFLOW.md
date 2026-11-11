@@ -57,8 +57,8 @@ two settings.
 `ai_use` says whether the agent may work on these data at all. It starts
 at `unconfirmed`, and every program the agent runs then stops before
 reading anything. Set it to `allowed` only when the answer to "Before you
-start" item 4 is yes; `not_allowed` keeps the agent out for good. For
-synthetic data, `dataset_type: synthetic` is enough.
+start" item 4 is yes; `not_allowed` keeps the agent out for good. This
+holds for synthetic data too: set `ai_use: allowed` for them as well.
 
 `level` says how much of the data the agent may see:
 

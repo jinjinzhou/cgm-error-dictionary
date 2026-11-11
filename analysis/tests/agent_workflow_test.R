@@ -96,7 +96,7 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   r <- run("describe_cgm_source.R", project)
   check("ai_use not_allowed stops even at level summaries", r$status == 6 && grepl("may not be used", r$text))
   set_access(project, "records", dataset_type = "synthetic", ai_use = "unconfirmed")
-  check("synthetic data count as allowed", run("describe_cgm_source.R", project)$status == 0)
+  check("synthetic data also stop until ai_use is allowed", run("describe_cgm_source.R", project)$status == 6)
   set_access(project, "none")
 
   cat("Step 2: describe the source\n")
