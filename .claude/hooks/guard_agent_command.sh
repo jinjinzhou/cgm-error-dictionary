@@ -6,9 +6,11 @@
 # 1. Approval is the user's act: any command containing --approved-by is
 #    blocked; the agent gives the command to the user to run in a terminal.
 # 2. Only the user changes agent_access.yaml.
-# 3. Data and result files are read only through the project's scripts
-#    (Rscript analysis/scripts/NAME.R ...), which print what the access level
-#    allows. A command that names such files any other way is blocked.
+# 3. Data and result files are read only through the six agent scripts
+#    (init_cgm_project.R, describe_cgm_source.R, run_for_agent.R,
+#    summarize_run_for_agent.R, query_flagged_cases.R, show_flagged_cases.R),
+#    which print what the access level allows. A command that names such
+#    files any other way, other project scripts included, is blocked.
 # This is a barrier for an agent that follows its instructions, not a
 # security boundary: see the limits in docs/AGENT_WORKFLOW.md.
 
@@ -26,7 +28,7 @@ esac
 
 # The pipeline scripts print counts on the console whatever the access level;
 # the agent runs them through run_for_agent.R, which keeps that output in a log.
-if printf '%s' "$input" | grep -Eq 'analysis/scripts/(audit_decide_clean|generate_profile_from_intake|audit_cgm|run_cgm_quality_audit[A-Za-z_]*|decide_cleaning_action|run_cgm_cleaning)\.R'; then
+if printf '%s' "$input" | grep -Eq 'analysis/scripts/(audit_decide_clean|generate_profile_from_intake|audit_cgm|run_cgm_quality_audit[A-Za-z_]*|preflight_cgm_quality_audit|decide_cleaning_action|run_cgm_cleaning)\.R'; then
   block "Blocked: run the pipeline through run_for_agent.R (Rscript analysis/scripts/run_for_agent.R PROJECT_DIR profile|audit), which keeps the console output in a log for the user. Approval is the user's, in their own terminal."
 fi
 
@@ -35,9 +37,9 @@ if printf '%s' "$input" | grep -q 'agent_access\.yaml' &&
   block "Blocked: only the user changes agent_access.yaml. Ask them to edit it."
 fi
 
-# A single call of a project script, with nothing chained after it.
+# A single call of one of the six agent scripts, with nothing chained after it.
 pure_script=0
-if printf '%s' "$input" | grep -Eq '"command"[[:space:]]*:[[:space:]]*"Rscript analysis/scripts/[A-Za-z0-9_]+\.R[^"]*"' &&
+if printf '%s' "$input" | grep -Eq '"command"[[:space:]]*:[[:space:]]*"Rscript analysis/scripts/(init_cgm_project|describe_cgm_source|run_for_agent|summarize_run_for_agent|query_flagged_cases|show_flagged_cases)\.R[^"]*"' &&
    ! printf '%s' "$input" | grep -Eq '(&&|;|\|\||\||`|\$\(|>)'; then
   pure_script=1
 fi

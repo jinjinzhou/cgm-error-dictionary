@@ -112,7 +112,7 @@ whether your data may be used with an AI service at all.
 | `docs/AGENT_WORKFLOW.md` | How to audit and clean your data with a coding agent, and the same steps without one |
 | `CLAUDE.md`, `AGENTS.md` | Instructions a coding agent reads in this repository (the two files are identical) |
 | `.claude/skills/`, `.agents/skills/` | The steps of the agent workflow, for Claude Code and for Codex (identical copies) |
-| `.claude/settings.json`, `.claude/hooks/` | What Claude Code may run and read here; a guard that blocks the approval and direct reads of data |
+| `.claude/settings.json`, `.claude/hooks/` | What Claude Code may run and read here; a guard that blocks the approval, and reads of data except through the six agent scripts |
 | `.claude/agents/`, `.codex/agents/` | The optional assistant described in the paper |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
 | `examples/agent_walkthrough/` | Synthetic data for trying the agent workflow by hand |

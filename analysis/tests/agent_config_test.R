@@ -71,6 +71,14 @@ if (nzchar(Sys.which("sh"))) {
   check("hook allows the audit through run_for_agent.R", status("Rscript analysis/scripts/run_for_agent.R /p audit") == 0L)
   check("hook allows a project script given a Parquet path", status("Rscript analysis/scripts/describe_cgm_source.R /p --input /p/cgm.parquet") == 0L)
   check("hook blocks reading a result file", status("cat /p/results/run/quality_summary.csv") == 2L)
+  check("hook blocks another project script given a Parquet path",
+        status("Rscript analysis/scripts/profile_public_cgm_source.R /p/cgm.parquet /p/work x") == 2L)
+  check("hook blocks another project script given a results folder",
+        status("Rscript analysis/scripts/check_idempotence.R /p/results/a /p/results/b") == 2L)
+  check("hook blocks running the preflight directly",
+        status("Rscript analysis/scripts/preflight_cgm_quality_audit.R /p/dataset_profile.generated.yaml") == 2L)
+  check("hook allows a project script that names no data",
+        status("Rscript analysis/scripts/validate_cgm_configuration.R") == 0L)
   check("hook blocks a script chained with a read", status("Rscript analysis/scripts/summarize_run_for_agent.R /p && head /p/cgm.parquet") == 2L)
   check("hook blocks changing agent_access.yaml", status("sed -i s/none/records/ /p/agent_access.yaml") == 2L)
   check("hook allows ordinary commands", status("git status") == 0L)
