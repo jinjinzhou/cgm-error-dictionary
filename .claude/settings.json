@@ -17,6 +17,7 @@
       "Read(//**/intake_review.generated.yaml)",
       "Read(//**/schema_inventory.generated.csv)",
       "Read(//**/*participant_burden*)",
+      "Read(//**/agent_logs/**)",
       "Edit(//**/agent_access.yaml)"
     ]
   },

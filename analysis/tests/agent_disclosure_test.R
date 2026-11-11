@@ -49,6 +49,9 @@ check("one small count: it and the next smallest are withheld, with one label",
       identical(suppress_parts_of_total(c(12, 3, 0, 40)), c("withheld", "withheld", "0", "40")))
 check("small counts that add up to min_cell: nothing more withheld",
       identical(suppress_parts_of_total(c(5, 7, 40)), c("withheld", "withheld", "40")))
+check("a glucose column is not taken for an identifier, a serial number is",
+      !looks_like_identifier_column("Sensor Glucose (mg/dL)") &&
+        !looks_like_identifier_column("sensor_glucose") && looks_like_identifier_column("serial_number"))
 check("an unlisted small remainder: the smallest shown count is withheld",
       identical(suppress_parts_of_total(c(596), remainder = 4), "withheld"))
 
@@ -177,6 +180,18 @@ r <- run("query_flagged_cases.R", c(project, "--rule", "DUP-003"))
 check("findings minus participants would be small: findings and readings withheld",
       grepl("Findings: withheld; readings involved: withheld; participants: 12", r$text, fixed = TRUE) &&
         !grepl("06:13", r$text, fixed = TRUE))
+# show_flagged_cases.R reads the source named in the profile.
+cases_source <- data.table(
+  pid = c(sprintf("R%02d", 1:11), rep("R99", 2)),
+  ts = format(at_hour(6, 13), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), g = 100)
+write_parquet(cases_source, file.path(project, "cases_source.parquet"))
+yaml::write_yaml(list(output_directory = "results", input = list(path = "cases_source.parquet"),
+                      columns = list(patient_id = "pid", timestamp = "ts", glucose = "g"),
+                      time = list(timezone = "UTC")),
+                 file.path(project, "dataset_profile.generated.yaml"))
+r <- run("show_flagged_cases.R", c(project, "--rule", "DUP-003", "--no-open"))
+check("show_flagged_cases.R does not print the number of findings",
+      r$status == 0 && !grepl("\\b13\\b", r$text) && !grepl("tied to a participant", r$text))
 r <- run("query_flagged_cases.R", project)
 check("the same in the table of all entries",
       length(line_of(r$text, "^\\| DUP-003 \\| withheld \\| withheld \\| 12 \\|$")) == 1)

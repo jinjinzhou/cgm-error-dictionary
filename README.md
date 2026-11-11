@@ -14,7 +14,7 @@ dictionary.
 
 Three parts: **the dictionary** (what can go wrong in CGM data), **the
 pipeline** (code that checks a dataset against the dictionary and, with a
-a designated reviewer's approval, cleans a copy), and **the evidence** (tests, examples, and the
+designated reviewer's approval, cleans a copy), and **the evidence** (tests, examples, and the
 scripts behind the paper).
 
 ```text

@@ -56,13 +56,17 @@ check("settings deny reading Parquet and result files",
       all(c("Read(//**/*.parquet)", "Read(//**/results/**)", "Read(//**/review/**)") %in% deny))
 check("settings deny editing agent_access.yaml", "Edit(//**/agent_access.yaml)" %in% deny)
 hook_commands <- unlist(lapply(settings$hooks$PreToolUse, function(h) lapply(h$hooks, `[[`, "command")))
+check("reading agent_logs/ with the Read tool is denied",
+      "Read(//**/agent_logs/**)" %in% unlist(settings$permissions$deny))
 check("the guard hook is registered for Bash",
       any(grepl("guard_agent_command.sh", hook_commands, fixed = TRUE)))
 
 hook <- at(".claude", "hooks", "guard_agent_command.sh")
 if (nzchar(Sys.which("sh"))) {
-  status <- function(command) {
-    json <- jsonlite::toJSON(list(tool_name = "Bash", tool_input = list(command = command)), auto_unbox = TRUE)
+  status <- function(command, description = NULL) {
+    json <- jsonlite::toJSON(list(tool_name = "Bash",
+                                  tool_input = c(list(command = command), if (!is.null(description)) list(description = description))),
+                             auto_unbox = TRUE)
     out <- suppressWarnings(system2("sh", shQuote(hook), input = json, stdout = FALSE, stderr = FALSE))
     as.integer(out)
   }
@@ -82,6 +86,12 @@ if (nzchar(Sys.which("sh"))) {
   check("hook blocks a script chained with a read", status("Rscript analysis/scripts/summarize_run_for_agent.R /p && head /p/cgm.parquet") == 2L)
   check("hook blocks changing agent_access.yaml", status("sed -i s/none/records/ /p/agent_access.yaml") == 2L)
   check("hook allows ordinary commands", status("git status") == 0L)
+  check("hook checks the command, not its description",
+        status("Rscript analysis/scripts/describe_cgm_source.R /p --input /d/x.parquet",
+               description = "Describe the source -> intake") == 0L &&
+          status("ls", description = "list results/ and cgm.parquet") == 0L)
+  check("hook still blocks a read whose description looks harmless",
+        status("cat /p/results/run/quality_summary.csv", description = "show the summary") == 2L)
   check("hook allows reading the repository's cleaning policy",
         status("cat analysis/config/cleaning_decision_policy.yaml") == 0L)
   check("hook blocks a result file reached through analysis/config/..",

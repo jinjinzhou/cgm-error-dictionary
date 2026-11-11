@@ -163,8 +163,11 @@ for (engine in strsplit(Sys.getenv("AGENT_TEST_ENGINES", "in_memory,partitioned_
   r <- run("summarize_run_for_agent.R", project)
   check("level summaries: findings shown without identifiers or dates", grepl("VALUE-004", r$text) && no_leak(r$text))
   dup_line <- grep("^\\| DUP-001 [A-Z]", strsplit(r$text, "\n")[[1]], value = TRUE)
-  check("the 3 duplicate findings are shown as 1-10, never as 3",
-        length(dup_line) == 1 && grepl("1-10", dup_line) && !grepl("\\| 3 \\|", dup_line))
+  # 3 duplicates in one participant: findings minus participants would be a
+  # small count, so findings and readings are withheld and participants 1-10.
+  check("the 3 duplicate findings are withheld, never shown as 3",
+        length(dup_line) == 1 && grepl("\\| withheld \\| withheld \\| withheld \\| 1-10 \\|$", dup_line) &&
+          !grepl("\\| 3 \\|", dup_line))
   value_line <- grep("^\\| VALUE-004 [A-Z]", strsplit(r$text, "\n")[[1]], value = TRUE)
   check("the 12 out-of-range readings are shown as 12", length(value_line) == 1 && grepl("\\| 12 \\|", value_line))
 

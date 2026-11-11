@@ -73,6 +73,15 @@ To change a setting, open `agent_access.yaml` in any text editor, change
 and tell the agent. A level the file does not justify is lowered
 automatically.
 
+**Limits.** The levels, and in Claude Code the guard hook, keep an agent
+that follows its instructions from seeing more than the level allows. They
+are not a security boundary. Someone who combines outputs on purpose (for
+example, subtracting one printed count from another, or rerunning a script
+with other options) can still work out a small count, and a command written
+to get around the guard can pass it. Level `summaries` reduces what the AI
+service sees; it is not a disclosure-control guarantee. Decide whether to
+use an AI service at all, and at which level, with that in mind.
+
 At level `none` the agent still guides you through every step. When a step
 would need it to see something, it tells you which file to open and asks you
 about it. Whatever you paste into the conversation is sent to the AI

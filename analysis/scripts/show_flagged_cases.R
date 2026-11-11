@@ -131,9 +131,9 @@ if (!"no-open" %in% parsed$flags) {
 out <- c(header, paste0("Written: ", page),
          if (opened) "Opened in the browser." else "Open it in a browser.")
 if (agent_may_see_summaries(access)) {
-  out <- c(out, paste0("Cases on the page: up to ", n_cases,
-                       "; findings of ", rule, " tied to a participant: ",
-                       suppress_count(nrow(issues), access$min_cell)))
+  # The number of findings is not printed: next to the participant count
+  # that the other scripts print, it could reveal a small count.
+  out <- c(out, paste0("Cases on the page: up to ", n_cases, "."))
 }
 if (agent_may_see_records(access)) out <- c(out, "", text_tables)
 emit(out)

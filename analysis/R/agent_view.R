@@ -202,6 +202,9 @@ suppress_pct <- function(pct, numerator, min_cell = 11L, digits = 2L) {
 # Column names that suggest an identifier. Values of such columns are never
 # shown, whatever the level below records.
 looks_like_identifier_column <- function(name) {
+  # A glucose column (for example "Sensor Glucose (mg/dL)") is not an
+  # identifier, whatever other words its name holds.
+  if (grepl("glucose", tolower(name), fixed = TRUE)) return(FALSE)
   grepl(
     "(^|[^a-z])(id|ids|key|mrn|icn|ssn|subject|patient|participant|person|pid|user|name|email|phone|address|zip|dob|birth|serial|sn|number|imei|uuid|guid|account|sensor|device|transmitter|receiver|clinician|provider|physician|doctor|nurse|staff|site|clinic|location)([^a-z]|$)",
     tolower(gsub("([a-z])([A-Z])", "\\1_\\2", name))

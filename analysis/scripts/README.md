@@ -36,8 +36,9 @@ between each. The other files are its steps, for running one at a time.
 ## 3. Run the pipeline with a coding agent
 
 The scripts a coding agent runs in the optional agent workflow
-(`docs/AGENT_WORKFLOW.md`). Each one stops unless the project's
-`agent_access.yaml` has `ai_use: allowed`, and prints only what its access
+(`docs/AGENT_WORKFLOW.md`). Each one that reads the data or the results
+stops unless the project's `agent_access.yaml` has `ai_use: allowed`, and
+each prints only what its access
 level allows. They call the pipeline above; they do not replace it.
 
 | Step | File | Does |

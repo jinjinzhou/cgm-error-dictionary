@@ -12,7 +12,9 @@
 # Never reads or prints a per-participant or per-record file, and never
 # prints the review packet's free text as written: only rule identifiers,
 # the reasons the decision engine states, and counts. Counts from 1 to
-# min_cell - 1 are shown as a band.
+# min_cell - 1 are shown as a band, and counts from which one could be
+# worked out (an entry's findings next to its participants, say) as
+# "withheld".
 #
 # At access level none, it prints only where the run stopped (exit status
 # and outcome) and which files to open.
