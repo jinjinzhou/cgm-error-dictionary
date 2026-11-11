@@ -213,6 +213,24 @@ check("an overlap of 5 between plan and attribution is withheld, with the totals
       grepl("- VALUE-001: withheld", r$text, fixed = TRUE) && !grepl("- VALUE-001: 25", r$text, fixed = TRUE) &&
         grepl("excluded: withheld", r$text, fixed = TRUE))
 
+# VALUE-001: 43 findings and readings in 41 participants (too close to
+# show); its plan and cleaning counts must not print the 43 either.
+fwrite(data.table(rule_id = c("DUP-001", "VALUE-001"), label = c("a", "b"), result_status = "failed",
+                  execution_coverage = "full", finding_count = c(50, 43), affected_records = c(50, 43),
+                  affected_record_pct = c(5, 4.3), affected_participants = c(50, 41), status_reason = ""),
+       file.path(audit_run, "quality_summary.csv"))
+yaml::write_yaml(list(verdict = "human_review_required", policy = list(approval_status = "draft"),
+  plan = list(list(rule_id = "DUP-001", action = "exclude", planned_excluded_records = 50),
+              list(rule_id = "VALUE-001", action = "exclude", planned_excluded_records = 43))),
+  file.path(audit_run, "cleaning_decision.yaml"))
+yaml::write_yaml(list(status = "completed", reconciliation = list(rows_in = 1000, rows_retained = 907,
+  rows_excluded = 93, rows_standardized = 0, per_rule_primary_attribution = list(
+    list(rule_id = "DUP-001", excluded_records = 50), list(rule_id = "VALUE-001", excluded_records = 43)))),
+  file.path(cleaning_run, "cleaning_manifest.yaml"))
+r <- run("summarize_run_for_agent.R", project)
+check("an entry withheld in the audit table stays withheld in the plan and the cleaning",
+      !grepl("\\b43\\b|\\b93\\b|907", r$text) && grepl("| VALUE-001 | exclude | withheld |", r$text, fixed = TRUE))
+
 unlink(project, recursive = TRUE)
 if (length(failures)) {
   cat("\nFAILED:\n", paste0("  - ", failures, "\n"), sep = "")

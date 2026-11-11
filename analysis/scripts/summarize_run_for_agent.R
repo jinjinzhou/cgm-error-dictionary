@@ -92,6 +92,11 @@ lines <- c(lines, "", "## Audit",
          sum(summary$execution_coverage == "partial"), " in part, ",
          sum(summary$execution_coverage == "not_executed"), " not checked"))
 found <- summary[finding_count > 0 | result_status %in% c("failed", "warning")]
+# Entries whose findings, readings and participants are too close to show
+# (counts_too_close): their readings stay withheld wherever they appear,
+# in the plan and in the cleaning counts too.
+close_rules <- summary$rule_id[counts_too_close(summary$finding_count, summary$affected_records,
+                                                summary$affected_participants, k)]
 if (nrow(found)) {
   lines <- c(lines, "", "Entries with findings or warnings:", "",
     "| Entry | Result | Coverage | Findings | Readings | % of readings | Participants |",
@@ -126,7 +131,8 @@ if (file.exists(decision_path)) {
       "| Entry | Action | Readings to exclude |", "|---|---|---:|",
       vapply(decision$plan, function(item) sprintf("| %s | %s | %s |",
         item$rule_id, item$action,
-        suppress_count(item$planned_excluded_records %||% 0, k)), character(1)))
+        if (item$rule_id %in% close_rules) "withheld" else
+          suppress_count(item$planned_excluded_records %||% 0, k)), character(1)))
   }
   if (length(decision$human_review_items)) {
     lines <- c(lines, "", "Items for a person to decide:",
@@ -163,7 +169,8 @@ if (cleaning_matches) {
                     if (exists("decision")) decision$plan %||% list() else list())
       if (length(hit)) as.numeric(hit[[1]]$planned_excluded_records %||% NA) else NA_real_
     }, numeric(1))
-    overlap_small <- !is.na(planned) & small(planned - part_counts)
+    overlap_small <- (!is.na(planned) & small(planned - part_counts)) |
+      vapply(parts, function(x) x$rule_id %in% close_rules, logical(1))
     part_hidden <- small(part_counts) | overlap_small
     hide_totals <- small(excluded) || any(part_hidden)
     withheld <- paste0("withheld (it would reveal a count below ", k, ")")
