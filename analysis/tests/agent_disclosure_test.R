@@ -43,10 +43,10 @@ line_of <- function(text, pattern) {
 cat("1. Counts that are parts of a printed total\n")
 check("no small count: nothing withheld",
       identical(suppress_parts_of_total(c(12, 15, 0)), c("12", "15", "0")))
-check("one small count: the next smallest is withheld",
-      identical(suppress_parts_of_total(c(12, 3, 0, 40)), c("withheld", "1-10", "0", "40")))
+check("one small count: it and the next smallest are withheld, with one label",
+      identical(suppress_parts_of_total(c(12, 3, 0, 40)), c("withheld", "withheld", "0", "40")))
 check("small counts that add up to min_cell: nothing more withheld",
-      identical(suppress_parts_of_total(c(5, 7, 40)), c("1-10", "1-10", "40")))
+      identical(suppress_parts_of_total(c(5, 7, 40)), c("withheld", "withheld", "40")))
 check("an unlisted small remainder: the smallest shown count is withheld",
       identical(suppress_parts_of_total(c(596), remainder = 4), "withheld"))
 
@@ -70,7 +70,14 @@ d <- data.table(
   time_text = format(as.POSIXct(start + seq_len(n) * 300, origin = "1970-01-01", tz = "UTC"),
                      "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
   record_kind = "EGV",
-  note = c(rep(NA_character_, 5), rep("x", n - 5))
+  note = c(rep(NA_character_, 5), rep("x", n - 5)),
+  kind_with_missing = c(rep(NA_character_, 4), rep("EGV", n - 4)),
+  text_time_with_missing = c(rep(NA_character_, 3), rep("2031-07-04T00:00:00Z", n - 3)),
+  sensor = 10000000 + rep(1:30, length.out = n),
+  dt = 20310704 + 0 * seq_len(n),
+  clinician = rep(c("Smith", "Jones", "Garcia"), length.out = n),
+  mixed_value = c(round(runif(n - 40, 40, 400)), start + seq_len(40)),
+  glucose_fraction = c(rep(100.5, 3), round(runif(n - 3, 40, 400)))
 )
 d$glucose_original[1:15] <- "Low"
 d$glucose_original[16:27] <- "High"
@@ -89,11 +96,20 @@ check("numeric times are named as times",
       length(line_of(r$text, "seconds since 1970")) == 1)
 check("the file count is a band", length(line_of(r$text, "files: 1-10")) == 1)
 check("five missing values are not shown as a share",
-      length(line_of(r$text, "fewer than min_cell values missing")) == 1)
+      length(line_of(r$text, "fewer than min_cell values missing")) >= 1)
 check("the count next to a rare code is withheld",
-      length(line_of(r$text, "EGV: withheld")) == 1 && !grepl("596", r$text))
+      length(line_of(r$text, "EGV: withheld")) >= 1 && !grepl("596", r$text))
 check("the count next to a rare time shape is withheld",
       !grepl("'597'|: 597", r$text))
+check("missing values cannot be worked out from a code or shape count",
+      !grepl("'596'|: 596|'597'|: 597", r$text))
+check("sensor numbers, YYYYMMDD dates and clinician names are not shown",
+      !grepl("1\\.000000[0-9]e\\+07|10000001|2\\.0310704e\\+07|20310704|Smith|Jones|Garcia", r$text))
+check("a column with some epoch times gets no percentiles",
+      !grepl("1\\.94[0-9]*e\\+09|194[0-9]{7}", r$text))
+check("three non-whole values are not shown as a share",
+      length(line_of(r$text, "above 0 \\(fewer than min_cell values whole numbers\\)|below 1 \\(all but fewer than min_cell values whole numbers\\)")) >= 1 &&
+        !grepl("share_whole_numbers: 0\\.995", r$text))
 
 cat("3. query_flagged_cases.R\n")
 results <- file.path(project, "results")
@@ -103,6 +119,19 @@ yaml::write_yaml(list(output_directory = "results"), file.path(project, "dataset
 yaml::write_yaml(list(output_directory = audit_run), file.path(results, "latest_run.yaml"))
 at_hour <- function(hour, k) as.POSIXct(start + hour * 3600 + seq_len(k), origin = "1970-01-01", tz = "UTC")
 issues <- rbind(
+  # 11 participants with one finding and 1 with three: the withheld cells
+  # must not be pinned down by their total.
+  data.table(rule_id = "DUP-002",
+             patient_id = c(sprintf("P%02d", 1:11), rep("P12", 3)),
+             affected_record_count = 1L, scope = "record",
+             timestamp = at_hour(3, 14), original_value = NA_character_),
+  # 50 participants with one finding each, and 3 findings with no
+  # participant identifier; 45 numeric values and 8 that are not.
+  data.table(rule_id = "VALUE-004",
+             patient_id = c(sprintf("Q%02d", 1:50), rep(NA_character_, 3)),
+             affected_record_count = 1L, scope = "record",
+             timestamp = at_hour(4, 53),
+             original_value = c(as.character(round(runif(45, 500, 600))), rep("bad", 8))),
   # 12 participants with one finding and 3 with three: participants 15.
   data.table(rule_id = "DUP-001",
              patient_id = c(sprintf("P%02d", 1:12), rep(sprintf("P%02d", 13:15), each = 3)),
@@ -117,9 +146,19 @@ r <- run("query_flagged_cases.R", c(project, "--rule", "DUP-001"))
 check("query ran", r$status == 0 && length(line_of(r$text, "participants: 15")) == 1)
 check("the band next to the hidden one is withheld",
       length(line_of(r$text, "^- 1 finding\\(s\\): withheld")) == 1 &&
-        length(line_of(r$text, "^- 2-5 finding\\(s\\): 1-10")) == 1)
+        length(line_of(r$text, "^- 2-5 finding\\(s\\): withheld")) == 1)
 check("the hour next to the hidden one is withheld",
-      grepl("05:withheld", r$text, fixed = TRUE) && grepl("08:1-10", r$text, fixed = TRUE))
+      grepl("05:withheld", r$text, fixed = TRUE) && grepl("08:withheld", r$text, fixed = TRUE))
+r <- run("query_flagged_cases.R", c(project, "--rule", "DUP-002"))
+check("a small band and the band withheld with it carry the same label",
+      length(line_of(r$text, "^- 1 finding\\(s\\): withheld")) == 1 &&
+        length(line_of(r$text, "^- 2-5 finding\\(s\\): withheld")) == 1 && !grepl("1-10 participants", r$text))
+r <- run("query_flagged_cases.R", c(project, "--rule", "VALUE-004"))
+check("findings without a participant identifier: the bands are withheld",
+      grepl("some findings have no participant identifier", r$text, fixed = TRUE) &&
+        !grepl("^- 1 finding", r$text))
+check("the number of numeric values is not printed",
+      !grepl("45 values|\\(45", r$text))
 r <- run("query_flagged_cases.R", c(project, "--rule", "TIME-003"))
 check("recorded values that are times get no percentiles",
       grepl("they look like times", r$text, fixed = TRUE) && !grepl("percentile", r$text))

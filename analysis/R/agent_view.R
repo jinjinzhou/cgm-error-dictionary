@@ -118,11 +118,13 @@ suppress_count <- function(x, min_cell = 11L) {
 }
 
 # Counts that are parts of a total the reader also sees (the bands of one
-# table, say, next to their sum). A count from 1 to min_cell - 1 is shown as
-# a band, as by suppress_count; then, if the counts so hidden, plus the part
-# of the total that is not listed (remainder), add up to 1 to min_cell - 1,
-# the smallest shown counts are withheld too, until they add up to min_cell
-# or more. Otherwise a hidden count could be worked out by subtraction.
+# table, say, next to their sum). Every count from 1 to min_cell - 1 is
+# withheld; then, if the withheld counts, plus the part of the total that is
+# not listed (remainder), add up to 1 to min_cell - 1, the smallest shown
+# counts are withheld too, until they add up to min_cell or more. All
+# withheld counts carry the same label, "withheld", so that the reader
+# cannot tell a small count from a large one withheld with it, and no
+# withheld count can be worked out by subtraction.
 suppress_parts_of_total <- function(counts, min_cell = 11L, remainder = 0) {
   counts <- suppressWarnings(as.numeric(counts))
   counts[is.na(counts)] <- 0
@@ -137,22 +139,35 @@ suppress_parts_of_total <- function(counts, min_cell = 11L, remainder = 0) {
     hidden_sum <- hidden_sum + counts[[j]]
   }
   out <- suppress_count(counts, min_cell)
-  out[hidden & !small] <- "withheld"
+  out[hidden] <- "withheld"
   out
 }
 
-# Numbers that are probably times: seconds or milliseconds since 1970
-# (a median from 1e8, that is 1973, up to 1e14). Glucose values never are.
+# A share of n, unless the count behind it, or the rest of n, is from 1 to
+# min_cell - 1; then only which side of 0 or 1 it lies on.
+suppress_share <- function(count, n, min_cell = 11L, what = "values") {
+  if (!n) return(NA)
+  if (count > 0 && count < min_cell) return(paste0("above 0 (fewer than min_cell ", what, ")"))
+  if (n - count > 0 && n - count < min_cell) return(paste0("below 1 (all but fewer than min_cell ", what, ")"))
+  round(count / n, 3)
+}
+
+# Numbers of which some are probably times or dates: seconds or
+# milliseconds since 1970 (1e8, that is 1973, up to 1e14), or dates written
+# as YYYYMMDD (19000101 to 21001231). True when at least 1% of the values
+# are such numbers; glucose values never are.
 looks_like_epoch_times <- function(x) {
   x <- suppressWarnings(as.numeric(x))
   x <- x[is.finite(x)]
-  length(x) > 0 && stats::median(x) >= 1e8 && stats::median(x) < 1e14
+  if (!length(x)) return(FALSE)
+  timeish <- (x >= 1e8 & x < 1e14) | (x >= 19000101 & x <= 21001231 & x == round(x))
+  mean(timeish) >= 0.01
 }
 
 # Column names that suggest a date, a time or a clock.
 looks_like_time_column <- function(name) {
   grepl(
-    "(^|[^a-z])(time|times|date|dates|datetime|timestamp|timestamps|ts|epoch|clock)([^a-z]|$)",
+    "(^|[^a-z])(time|times|date|dates|datetime|timestamp|timestamps|ts|dt|epoch|clock|day|days)([^a-z]|$)",
     tolower(gsub("([a-z])([A-Z])", "\\1_\\2", name))
   )
 }
@@ -175,7 +190,7 @@ suppress_pct <- function(pct, numerator, min_cell = 11L, digits = 2L) {
 # shown, whatever the level below records.
 looks_like_identifier_column <- function(name) {
   grepl(
-    "(^|[^a-z])(id|ids|key|mrn|icn|ssn|subject|patient|participant|person|pid|user|name|email|phone|address|zip|dob|birth|serial|sn|number|imei|uuid|guid|account)([^a-z]|$)",
+    "(^|[^a-z])(id|ids|key|mrn|icn|ssn|subject|patient|participant|person|pid|user|name|email|phone|address|zip|dob|birth|serial|sn|number|imei|uuid|guid|account|sensor|device|transmitter|receiver|clinician|provider|physician|doctor|nurse|staff|site|clinic|location)([^a-z]|$)",
     tolower(gsub("([a-z])([A-Z])", "\\1_\\2", name))
   )
 }

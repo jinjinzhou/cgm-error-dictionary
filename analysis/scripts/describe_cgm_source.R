@@ -83,7 +83,7 @@ rm(parts)
 
 # --- Describe each column ---------------------------------------------------
 distinct_band <- function(n) {
-  if (n <= 1) "1" else if (n <= 10) "2-10" else if (n <= 100) "11-100" else
+  if (n <= 0) "0" else if (n <= 1) "1" else if (n <= 10) "2-10" else if (n <= 100) "11-100" else
     if (n <= 10000) "101-10,000" else "more than 10,000"
 }
 quantiles <- function(x) {
@@ -93,11 +93,13 @@ quantiles <- function(x) {
   list(p1 = round(q[[1]], 1), p50 = round(q[[2]], 1), p99 = round(q[[3]], 1))
 }
 date_pattern <- "^\\s*[0-9]{1,4}[-/.][0-9]{1,2}[-/.][0-9]{1,4}"
-code_table <- function(values) {
+# n_rows: all rows the values come from, missing ones included, so that
+# what is not shown (missing values among it) cannot be worked out.
+code_table <- function(values, n_rows) {
   values <- values[!is.na(values) & nzchar(trimws(values))]
   counts <- sort(table(values), decreasing = TRUE)
   showable <- names(counts)[is_showable_code(names(counts)) & counts >= min_cell]
-  remainder <- sum(counts) - sum(counts[showable])
+  remainder <- n_rows - sum(counts[showable])
   shown <- stats::setNames(
     as.list(suppress_parts_of_total(as.numeric(counts[showable]), min_cell, remainder)), showable)
   list(codes = shown, other_distinct_values_not_shown = distinct_band(length(counts) - length(showable)))
@@ -106,11 +108,7 @@ code_table <- function(values) {
 # The share of missing values, unless it would reveal a count from 1 to
 # min_cell - 1 of missing or of present values.
 missing_share <- function(missing, n) {
-  if (!n) return(NA)
-  m <- sum(missing)
-  if (m > 0 && m < min_cell) return("above 0 (fewer than min_cell values missing)")
-  if (n - m > 0 && n - m < min_cell) return("below 1 (fewer than min_cell values present)")
-  round(m / n, 3)
+  suppress_share(sum(missing), n, min_cell, "values missing")
 }
 time_like_numbers <- function(name, x) {
   looks_like_time_column(name) || looks_like_epoch_times(x)
@@ -143,7 +141,9 @@ describe_column <- function(name, x) {
     if (time_like_numbers(name, x)) { out$content <- time_note(x); return(out) }
     out$content <- "numbers"
     out$quantiles <- quantiles(as.numeric(x))
-    out$share_whole_numbers <- round(mean(x[is.finite(x)] == round(x[is.finite(x)])), 3)
+    finite <- x[is.finite(x)]
+    out$share_whole_numbers <- suppress_share(sum(finite == round(finite)), length(finite), min_cell,
+                                              "values whole numbers")
     return(out)
   }
   if (is.logical(x)) { out$content <- "true/false"; return(out) }
@@ -162,7 +162,7 @@ describe_column <- function(name, x) {
     top <- head(shapes, 5L)
     out$content <- "dates or times written as text"
     out$shapes <- stats::setNames(
-      as.list(suppress_parts_of_total(as.numeric(top), min_cell, sum(shapes) - sum(top))), names(top))
+      as.list(suppress_parts_of_total(as.numeric(top), min_cell, n - sum(top))), names(top))
     out$has_offset_or_zone <- any(grepl("(Z|[+-][0-9]{2}:?[0-9]{2}|UTC)\\s*$", present))
     out$has_am_pm <- any(grepl("[AaPp][Mm]\\s*$", present))
     return(out)
@@ -174,12 +174,12 @@ describe_column <- function(name, x) {
     }
     out$content <- "text that is mostly numbers"
     out$quantiles <- quantiles(as_number)
-    out$non_numeric <- code_table(present[is.na(as_number)])
+    out$non_numeric <- code_table(present[is.na(as_number)], n)
     return(out)
   }
   if (data.table::uniqueN(present) <= 20L) {
     out$content <- "short text codes"
-    out$values <- code_table(present)
+    out$values <- code_table(present, n)
     return(out)
   }
   out$content <- "text with many different values; values not shown"

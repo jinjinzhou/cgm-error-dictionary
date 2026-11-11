@@ -64,7 +64,7 @@ if (step == "profile") {
     review <- yaml::read_yaml(review_path)
     keep <- c("status", "analyst_confirmed", "automatically_selected", "generated_profile", "review_warning")
     if (agent_may_see_summaries(access)) keep <- c(keep, "automatically_observed")
-    for (field in intersect(c("parquet_files", "parquet_rows"), names(review$automatically_observed))) {
+    for (field in intersect(c("parquet_files", "parquet_rows", "schema_variants"), names(review$automatically_observed))) {
       review$automatically_observed[[field]] <- suppress_count(review$automatically_observed[[field]], access$min_cell)
     }
     out <- c(out, "", "intake_review.generated.yaml (as this level allows):",
@@ -74,7 +74,11 @@ if (step == "profile") {
   if (agent_may_see_summaries(access) && status != 0L) {
     out <- c(out, "", "Output:", readLines(log_path, warn = FALSE))
     if (file.exists(errors) && file.mtime(errors) >= file.mtime(log_path) - 5) {
-      out <- c(out, "", "intake_mapping_errors.generated.csv (column names only):", readLines(errors, warn = FALSE))
+      # Only the column names: the file also names the source files, whose
+      # names can be participant identifiers.
+      missing_columns <- unique(unlist(strsplit(
+        as.character(utils::read.csv(errors, stringsAsFactors = FALSE)$missing_columns), ";", fixed = TRUE)))
+      out <- c(out, "", "Columns named in the intake but not found in the data:", paste0("- ", missing_columns))
     }
   } else if (status != 0L) {
     errors <- file.path(project_dir, "intake_mapping_errors.generated.csv")
