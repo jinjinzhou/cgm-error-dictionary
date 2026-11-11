@@ -239,7 +239,7 @@ stopifnot(all(
 ))
 cat("  passed\n")
 
-cat("Test 2: burden gate requires and records a named human approval\n")
+cat("Test 2: burden gate requires and records a named human approval (not a blank name)\n")
 dense <- make_dataset(file.path(test_root, "dense"), dense_errors = TRUE)
 dense_pipeline <- run_script(
   "audit_decide_clean.R",
@@ -284,6 +284,20 @@ refused <- run_script(
   c(dense$profile_path, dense_run, "--policy", signed_policy_path)
 )
 stopifnot(!identical(status_of(refused), 0L))
+# A name made only of spaces is refused by both commands, and nothing is cleaned.
+blank_clean <- run_script(
+  "run_cgm_cleaning.R",
+  c(dense$profile_path, dense_run, "--policy", signed_policy_path, "--approved-by", "   ")
+)
+stopifnot(!identical(status_of(blank_clean), 0L))
+stopifnot(any(grepl("needs a person's name", blank_clean)))
+blank_pipeline <- run_script(
+  "audit_decide_clean.R",
+  c(dense$profile_path, "--policy", signed_policy_path, "--approved-by", " ")
+)
+stopifnot(!identical(status_of(blank_pipeline), 0L))
+stopifnot(any(grepl("needs a person's name", blank_pipeline)))
+stopifnot(!file.exists(file.path(dense$directory, "results", "latest_cleaning_run.yaml")))
 approved <- run_script(
   "run_cgm_cleaning.R",
   c(dense$profile_path, dense_run, "--policy", signed_policy_path,

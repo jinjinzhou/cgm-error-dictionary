@@ -39,6 +39,15 @@ while (argument_index <= length(arguments)) {
     argument_index <- argument_index + 1L
   }
 }
+# A name made only of spaces is not a named approval; refuse it before any
+# step runs.
+if ("--approved-by" %in% passthrough) {
+  name_index <- match("--approved-by", passthrough) + 1L
+  passthrough[[name_index]] <- trimws(passthrough[[name_index]])
+  if (!nzchar(passthrough[[name_index]])) {
+    stop("--approved-by needs a person's name; it was empty.", call. = FALSE)
+  }
+}
 if (!length(positional)) {
   stop(
     "Usage: Rscript audit_decide_clean.R DATASET_PROFILE.yaml ",
