@@ -21,9 +21,11 @@ blocks it; in any tool the rule is the same.
    ```
 
    Fill in the two paths and the date. Leave "Your Name" for them to type.
-   Explain: the command reruns the audit, refuses if the findings no longer
-   match the decision they reviewed, cleans, and re-audits the cleaned copy;
-   it records their name and that it was typed in a terminal.
+   Explain: the command reruns the audit and the decision on the data as
+   they are now, cleans under that plan, and re-audits the cleaned copy; if
+   the data or the intake changed after their review, the plan can differ,
+   so they review it again before approving. It records their name and that
+   it was typed in a terminal.
 3. Wait until the user says it has finished.
 4. Run `Rscript analysis/scripts/summarize_run_for_agent.R PROJECT_DIR`.
    Report the exit status, the name recorded as approver, and whether the

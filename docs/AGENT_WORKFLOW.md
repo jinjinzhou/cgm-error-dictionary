@@ -208,9 +208,11 @@ the command, put your own name in place of "Your Name", and run it. The
 agent will not run this command for you, even if you ask; that is on
 purpose, so that the approval is yours.
 
-The command reruns the audit, checks that the findings still match the plan
-you reviewed, cleans, and checks the cleaned copy again. It records your
-name and that you typed it in a terminal. It takes from seconds to many
+The command reruns the audit and the decision on your data as they are
+now, cleans under that plan, and checks the cleaned copy again. If the
+data or the intake changed after you reviewed the plan, the plan can
+differ: review it again before you approve. It records your name and that
+you typed it in a terminal. It takes from seconds to many
 minutes, depending on the size of the data.
 
 ## Step 6. Tell the agent it has finished
@@ -285,9 +287,8 @@ Tell the agent what happened, or paste the message (no data). It will:
 - **A column, the time zone, the device or the unit is wrong:** propose a
   change to the intake, wait for your confirmation, and rerun from step 3.
   After any rerun you review and approve again.
-- **The approval command refused to clean** (the data changed, or the
-  findings no longer match the plan): rerun from step 3, review, approve
-  again.
+- **The approval command refused to clean** (for example, the input files
+  changed while it ran): rerun from step 3, review, approve again.
 - **An error that points to the program:** stop, and write a bug report
   without any data in it, for you to send to the project's maintainers. It
   does not change the code or the project's settings.
