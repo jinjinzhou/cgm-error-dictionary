@@ -13,8 +13,12 @@
 # readings involved, the hour of day (UTC) of the findings, and, where the
 # finding records a numeric value, its 1st, 50th and 99th percentiles.
 #
-# Counts from 1 to min_cell - 1 are shown as a band; percentiles need at
-# least min_cell values. Nothing is printed at access level none.
+# Counts from 1 to min_cell - 1 are shown as a band. Where counts are parts
+# of a total that is also printed (participants by number of findings,
+# findings by hour), more counts are withheld when needed so that no hidden
+# count can be worked out by subtraction (suppress_parts_of_total).
+# Percentiles need at least min_cell values and are not shown for values
+# that look like times. Nothing is printed at access level none.
 
 script_argument <- grep("^--file=", commandArgs(), value = TRUE)
 script_path <- sub("^--file=", "", script_argument[[1]])
@@ -72,16 +76,20 @@ out <- c(header, "", paste0("## ", rule),
          "; participants: ", suppress_count(length(per_participant), k)),
   paste0("Scope of the findings: ", paste(unique(x$scope), collapse = ", ")),
   "", "Participants by number of findings:",
-  sprintf("- %s finding(s): %s participants", names(band_counts), suppress_count(as.numeric(band_counts), k)))
+  sprintf("- %s finding(s): %s participants", names(band_counts),
+          suppress_parts_of_total(as.numeric(band_counts), k)))
 hours <- as.integer(format(x$timestamp[!is.na(x$timestamp)], "%H", tz = "UTC"))
 if (length(hours)) {
   hour_counts <- table(factor(hours, levels = 0:23))
   out <- c(out, "", "Findings by hour of day (UTC):",
-    paste(sprintf("%02d:%s", 0:23, suppress_count(as.numeric(hour_counts), k)), collapse = "  "))
+    paste(sprintf("%02d:%s", 0:23, suppress_parts_of_total(
+      as.numeric(hour_counts), k, remainder = nrow(x) - sum(hour_counts))), collapse = "  "))
 }
 values <- suppressWarnings(as.numeric(x$original_value))
 values <- values[is.finite(values)]
-if (length(values) >= k) {
+if (looks_like_epoch_times(values)) {
+  out <- c(out, "", "Recorded values: they look like times; not summarized.")
+} else if (length(values) >= k) {
   q <- stats::quantile(values, c(0.01, 0.5, 0.99), names = FALSE)
   out <- c(out, "", sprintf("Recorded values: 1st percentile %.1f, median %.1f, 99th percentile %.1f (%s values)",
                             q[[1]], q[[2]], q[[3]], suppress_count(length(values), k)))

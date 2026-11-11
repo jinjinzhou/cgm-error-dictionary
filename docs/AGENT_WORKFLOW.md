@@ -65,7 +65,7 @@ holds for synthetic data too: set `ai_use: allowed` for them as well.
 | Level | What the agent sees | When to use it |
 |---|---|---|
 | `none` (the default) | Nothing derived from your data: only that a program finished, whether it succeeded, and which file you should open | Always, until your data steward has said yes |
-| `summaries` | Column names and types, the shapes of values (for example a time written as `9999-99-99T99:99:99Z`, glucose percentiles, codes such as `Low`), and counts. Any count from 1 to 10 is shown as "1-10". Never an identifier, a single value or a single time | After your data steward has said yes: write their name in `confirmed_by` |
+| `summaries` | Column names and types, the shapes of values (for example a time written as `9999-99-99T99:99:99Z`, glucose percentiles, codes such as `Low`), and counts. Any count from 1 to 10 is shown as "1-10", and a count that would let one be worked out by subtraction is withheld. Never an identifier, a single value or a single time | After your data steward has said yes: write their name in `confirmed_by` |
 | `records` | Everything, including example cases | Synthetic (invented) data only: also set `dataset_type: synthetic` |
 
 To change a setting, open `agent_access.yaml` in any text editor, change

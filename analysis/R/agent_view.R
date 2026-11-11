@@ -117,6 +117,46 @@ suppress_count <- function(x, min_cell = 11L) {
   unname(out)
 }
 
+# Counts that are parts of a total the reader also sees (the bands of one
+# table, say, next to their sum). A count from 1 to min_cell - 1 is shown as
+# a band, as by suppress_count; then, if the counts so hidden, plus the part
+# of the total that is not listed (remainder), add up to 1 to min_cell - 1,
+# the smallest shown counts are withheld too, until they add up to min_cell
+# or more. Otherwise a hidden count could be worked out by subtraction.
+suppress_parts_of_total <- function(counts, min_cell = 11L, remainder = 0) {
+  counts <- suppressWarnings(as.numeric(counts))
+  counts[is.na(counts)] <- 0
+  small <- counts > 0 & counts < min_cell
+  hidden <- small
+  hidden_sum <- sum(counts[hidden]) + remainder
+  while (hidden_sum > 0 && hidden_sum < min_cell) {
+    candidates <- which(!hidden & counts > 0)
+    if (!length(candidates)) break
+    j <- candidates[which.min(counts[candidates])]
+    hidden[[j]] <- TRUE
+    hidden_sum <- hidden_sum + counts[[j]]
+  }
+  out <- suppress_count(counts, min_cell)
+  out[hidden & !small] <- "withheld"
+  out
+}
+
+# Numbers that are probably times: seconds or milliseconds since 1970
+# (a median from 1e8, that is 1973, up to 1e14). Glucose values never are.
+looks_like_epoch_times <- function(x) {
+  x <- suppressWarnings(as.numeric(x))
+  x <- x[is.finite(x)]
+  length(x) > 0 && stats::median(x) >= 1e8 && stats::median(x) < 1e14
+}
+
+# Column names that suggest a date, a time or a clock.
+looks_like_time_column <- function(name) {
+  grepl(
+    "(^|[^a-z])(time|times|date|dates|datetime|timestamp|timestamps|ts|epoch|clock)([^a-z]|$)",
+    tolower(gsub("([a-z])([A-Z])", "\\1_\\2", name))
+  )
+}
+
 # A percentage is shown only when its numerator may be shown.
 suppress_pct <- function(pct, numerator, min_cell = 11L, digits = 2L) {
   numerator <- suppressWarnings(as.numeric(numerator))
@@ -135,7 +175,7 @@ suppress_pct <- function(pct, numerator, min_cell = 11L, digits = 2L) {
 # shown, whatever the level below records.
 looks_like_identifier_column <- function(name) {
   grepl(
-    "(^|[^a-z])(id|ids|key|mrn|icn|ssn|subject|patient|participant|person|pid|user|name|email|phone|address|zip|dob|birth)([^a-z]|$)",
+    "(^|[^a-z])(id|ids|key|mrn|icn|ssn|subject|patient|participant|person|pid|user|name|email|phone|address|zip|dob|birth|serial|sn|number|imei|uuid|guid|account)([^a-z]|$)",
     tolower(gsub("([a-z])([A-Z])", "\\1_\\2", name))
   )
 }

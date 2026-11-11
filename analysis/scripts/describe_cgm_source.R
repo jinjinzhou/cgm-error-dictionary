@@ -18,8 +18,10 @@
 #   dates and times written as text: the shapes, digits shown as 9
 #   short codes without digits (for example Low, High): the codes that
 #     appear at least min_cell times, with counts
-# Never written: values of columns that look like identifiers, any single
-# value or timestamp, any count from 1 to min_cell - 1.
+# Never written: values of columns that look like identifiers, values of
+# numeric columns that look like times (by name, or seconds or milliseconds
+# since 1970), any single value or timestamp, any count from 1 to
+# min_cell - 1, and any count that would reveal one by subtraction.
 #
 # What is printed depends on PROJECT_DIR/agent_access.yaml: at level none,
 # only the name of the file to open; otherwise the description itself.
@@ -95,8 +97,30 @@ code_table <- function(values) {
   values <- values[!is.na(values) & nzchar(trimws(values))]
   counts <- sort(table(values), decreasing = TRUE)
   showable <- names(counts)[is_showable_code(names(counts)) & counts >= min_cell]
-  shown <- stats::setNames(as.list(suppress_count(counts[showable], min_cell)), showable)
+  remainder <- sum(counts) - sum(counts[showable])
+  shown <- stats::setNames(
+    as.list(suppress_parts_of_total(as.numeric(counts[showable]), min_cell, remainder)), showable)
   list(codes = shown, other_distinct_values_not_shown = distinct_band(length(counts) - length(showable)))
+}
+
+# The share of missing values, unless it would reveal a count from 1 to
+# min_cell - 1 of missing or of present values.
+missing_share <- function(missing, n) {
+  if (!n) return(NA)
+  m <- sum(missing)
+  if (m > 0 && m < min_cell) return("above 0 (fewer than min_cell values missing)")
+  if (n - m > 0 && n - m < min_cell) return("below 1 (fewer than min_cell values present)")
+  round(m / n, 3)
+}
+time_like_numbers <- function(name, x) {
+  looks_like_time_column(name) || looks_like_epoch_times(x)
+}
+time_note <- function(x) {
+  x <- suppressWarnings(as.numeric(x))
+  x <- x[is.finite(x)]
+  scale <- if (!length(x)) "" else if (stats::median(x) >= 1e11) "; their size suggests milliseconds since 1970" else
+    if (stats::median(x) >= 1e8) "; their size suggests seconds since 1970" else ""
+  paste0("numbers that look like times", scale, "; values not shown")
 }
 
 describe_column <- function(name, x) {
@@ -104,7 +128,7 @@ describe_column <- function(name, x) {
   out <- list(
     name = name,
     type = paste(class(x), collapse = "/"),
-    missing_share = if (n) round(mean(is.na(x) | (is.character(x) & !nzchar(trimws(x)))), 3) else NA,
+    missing_share = missing_share(is.na(x) | (is.character(x) & !nzchar(trimws(x))), n),
     distinct_values = distinct_band(data.table::uniqueN(x[!is.na(x)]))
   )
   id_like <- looks_like_identifier_column(name)
@@ -116,6 +140,7 @@ describe_column <- function(name, x) {
   if (inherits(x, "Date")) { out$content <- "date"; return(out) }
   if (is.numeric(x)) {
     if (id_like) { out$content <- "numbers; the name suggests an identifier, values not shown"; return(out) }
+    if (time_like_numbers(name, x)) { out$content <- time_note(x); return(out) }
     out$content <- "numbers"
     out$quantiles <- quantiles(as.numeric(x))
     out$share_whole_numbers <- round(mean(x[is.finite(x)] == round(x[is.finite(x)])), 3)
@@ -136,12 +161,17 @@ describe_column <- function(name, x) {
     shapes <- sort(table(text_shape(present)), decreasing = TRUE)
     top <- head(shapes, 5L)
     out$content <- "dates or times written as text"
-    out$shapes <- stats::setNames(as.list(suppress_count(top, min_cell)), names(top))
+    out$shapes <- stats::setNames(
+      as.list(suppress_parts_of_total(as.numeric(top), min_cell, sum(shapes) - sum(top))), names(top))
     out$has_offset_or_zone <- any(grepl("(Z|[+-][0-9]{2}:?[0-9]{2}|UTC)\\s*$", present))
     out$has_am_pm <- any(grepl("[AaPp][Mm]\\s*$", present))
     return(out)
   }
   if (mean(!is.na(as_number)) >= 0.5) {
+    if (time_like_numbers(name, as_number)) {
+      out$content <- paste("text that is mostly", time_note(as_number))
+      return(out)
+    }
     out$content <- "text that is mostly numbers"
     out$quantiles <- quantiles(as_number)
     out$non_numeric <- code_table(present[is.na(as_number)])
@@ -159,14 +189,14 @@ describe_column <- function(name, x) {
 description <- list(
   source_description = list(
     created_utc = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-    files = length(files),
-    rows_in_files = total_rows,
-    rows_described = nrow(data),
+    files = suppress_count(length(files), min_cell),
+    rows_in_files = suppress_count(total_rows, min_cell),
+    rows_described = suppress_count(nrow(data), min_cell),
     min_cell = min_cell,
     note = paste(
       "Shapes only: no identifier, single value or timestamp, and no count",
-      "from 1 to min_cell - 1. Counts and percentiles are from the rows",
-      "described."
+      "from 1 to min_cell - 1, shown or worked out; such counts are shown as",
+      "a band or withheld. Counts and percentiles are from the rows described."
     ),
     columns = lapply(names(data), function(name) describe_column(name, data[[name]]))
   )

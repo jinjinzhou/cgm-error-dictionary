@@ -64,6 +64,9 @@ if (step == "profile") {
     review <- yaml::read_yaml(review_path)
     keep <- c("status", "analyst_confirmed", "automatically_selected", "generated_profile", "review_warning")
     if (agent_may_see_summaries(access)) keep <- c(keep, "automatically_observed")
+    for (field in intersect(c("parquet_files", "parquet_rows"), names(review$automatically_observed))) {
+      review$automatically_observed[[field]] <- suppress_count(review$automatically_observed[[field]], access$min_cell)
+    }
     out <- c(out, "", "intake_review.generated.yaml (as this level allows):",
              yaml::as.yaml(review[intersect(names(review), keep)]))
   }
