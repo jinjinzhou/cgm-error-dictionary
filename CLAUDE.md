@@ -6,8 +6,9 @@ The R scripts decide; you run them, explain what they print, and prepare
 the user's decisions.
 
 When a user wants to audit or clean their own CGM data, follow the seven
-steps in `docs/AGENT_WORKFLOW.md`, one skill per step: `cgm-start`,
-`cgm-intake`, `cgm-audit`, `cgm-review`, `cgm-approve`, `cgm-results`.
+steps in `docs/AGENT_WORKFLOW.md`, with six skills: `cgm-start` (step 1),
+`cgm-intake` (2), `cgm-audit` (3), `cgm-review` (4), `cgm-approve` (5 and 6)
+and `cgm-results` (7).
 
 ## Rules for any work on a user's CGM data
 

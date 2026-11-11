@@ -114,6 +114,8 @@ whether your data may be used with an AI service at all.
 | `.claude/settings.json`, `.claude/hooks/` | What Claude Code may run and read here; a guard that blocks the approval and direct reads of data |
 | `.claude/agents/`, `.codex/agents/` | The optional assistant described in the paper |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
+| `examples/agent_walkthrough/` | Synthetic data for trying the agent workflow by hand |
+| `docs/maintainers/` | A checklist for trying the agent workflow by hand in Claude Code and Codex |
 
 ## Scripts behind the paper's analyses
 

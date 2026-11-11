@@ -33,7 +33,23 @@ between each. The other files are its steps, for running one at a time.
 | `validate_config_schemas.py` | Checks the YAML files against their JSON schemas | Before every pull request |
 | `validate_rule_evidence_basis.R` | Checks that every entry's evidence cites a registered source | After editing evidence |
 
-## 3. Reproduce the paper
+## 3. Run the pipeline with a coding agent
+
+The scripts a coding agent runs in the optional agent workflow
+(`docs/AGENT_WORKFLOW.md`). Each one stops unless the project's
+`agent_access.yaml` has `ai_use: allowed`, and prints only what its access
+level allows. They call the pipeline above; they do not replace it.
+
+| Step | File | Does |
+|---|---|---|
+| 1 | `init_cgm_project.R` | Creates a project folder with the intake template, `agent_access.yaml` and `results/` |
+| 2 | `describe_cgm_source.R` | Describes the shape of each column of the Parquet source, without single values |
+| 2, 3 | `run_for_agent.R` | Runs `generate_profile_from_intake.R` or `audit_decide_clean.R` (without approval) and keeps their console output in a log for the user |
+| 3, 6, 7 | `summarize_run_for_agent.R` | Reports where the latest run stopped, and its findings, plan and cleaning |
+| 4 | `query_flagged_cases.R` | Answers questions about the findings with counts only |
+| 4 | `show_flagged_cases.R` | Opens example cases in the user's browser; the agent sees only the file name |
+
+## 4. Reproduce the paper
 
 | Paper | File |
 |---|---|
