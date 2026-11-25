@@ -10,11 +10,12 @@ script_argument <- grep("^--file=", commandArgs(), value = TRUE)
 script_path <- normalizePath(sub("^--file=", "", script_argument[[1]]))
 analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 project_root <- normalizePath(file.path(analysis_root, ".."))
+# The general generator. The synthetic example's 02_generate_profile_from_intake.R
+# only calls it.
 generator_source <- file.path(
-  project_root,
-  "examples",
-  "synthetic_setup",
-  "02_generate_profile_from_intake.R"
+  analysis_root,
+  "scripts",
+  "generate_profile_from_intake.R"
 )
 stopifnot(file.exists(generator_source))
 
@@ -43,7 +44,6 @@ make_fixture <- function(n_rows, glucose_column = "glucose_value") {
   root <- tempfile("analyst-intake-test-")
   dir.create(root, recursive = TRUE)
   dir.create(file.path(root, "data"))
-  file.copy(generator_source, file.path(root, basename(generator_source)))
   make_intake(root, glucose_column)
   fixture <- data.frame(
     person_key = rep.int(1L, n_rows),
@@ -59,7 +59,7 @@ make_fixture <- function(n_rows, glucose_column = "glucose_value") {
 run_generator <- function(root) {
   output <- system2(
     file.path(R.home("bin"), "Rscript"),
-    file.path(root, "02_generate_profile_from_intake.R"),
+    shQuote(c(generator_source, file.path(root, "analyst_intake.csv"))),
     stdout = TRUE,
     stderr = TRUE
   )

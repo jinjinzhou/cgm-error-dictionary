@@ -167,22 +167,34 @@ cleaning_run_directory <- cleaning_pointer$output_directory
 summary_out$cleaning_run_directory <- cleaning_run_directory
 
 # Step 4: verification re-audit of the cleaned layer.
+cleaned_path <- file.path(cleaning_run_directory, "observations_cleaned.parquet")
+# The cleaned layer holds system_time only when the input had a system clock
+# with values; map it exactly when it is there.
+cleaned_has_system_time <- "system_time" %in% names(arrow::open_dataset(cleaned_path)$schema)
 verification_profile <- list(
   project = paste0(dataset_profile$project, "_cleaned_verification"),
   input = list(
     path = file.path(cleaning_run_directory, "observations_cleaned.parquet"),
     format = "parquet"
   ),
-  columns = list(
-    patient_id = "patient_id",
-    timestamp = "timestamp",
-    glucose = "glucose_mg_dl",
-    glucose_original = "glucose_original",
-    glucose_censor = "glucose_censor"
+  columns = c(
+    list(
+      patient_id = "patient_id",
+      timestamp = "timestamp",
+      glucose = "glucose_mg_dl",
+      glucose_original = "glucose_original",
+      glucose_censor = "glucose_censor"
+    ),
+    if (cleaned_has_system_time) list(system_time = "system_time")
   ),
-  time = list(
-    timezone = "UTC",
-    timestamp_semantics = dataset_profile$time$timestamp_semantics
+  time = c(
+    list(
+      timezone = "UTC",
+      timestamp_semantics = dataset_profile$time$timestamp_semantics
+    ),
+    if (!is.null(dataset_profile$time$system_time_anchors_bins)) {
+      list(system_time_anchors_bins = dataset_profile$time$system_time_anchors_bins)
+    }
   ),
   device = dataset_profile$device,
   glucose_unit = "mg/dL",

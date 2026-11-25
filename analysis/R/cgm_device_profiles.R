@@ -114,6 +114,12 @@ validate_device_profile_registry <- function(registry, checklist) {
         glucose$primary_censor_mapping_mg_dl$high != glucose$analytical_max_mg_dl) {
       stop("Device profile ", profile_id, " has inconsistent censor mappings.", call. = FALSE)
     }
+    codes <- glucose$numeric_censor_codes_mg_dl
+    if (!is.null(codes) && (
+      codes$low != glucose$primary_censor_mapping_mg_dl$low ||
+        codes$high != glucose$primary_censor_mapping_mg_dl$high)) {
+      stop("Device profile ", profile_id, " has numeric censor codes that differ from its censor mapping.", call. = FALSE)
+    }
   }
   invisible(TRUE)
 }
@@ -153,4 +159,19 @@ device_profile_manifest <- function(device_profile) {
     source_ids = unlist(device_profile$source_ids, use.names = FALSE),
     limitations = unlist(device_profile$limitations, use.names = FALSE)
   )
+}
+
+# VALUE-003: a source that writes Low/High as numeric codes (for example 39 and
+# 401 mg/dL in Dexcom exports) is censored exactly like the Low/High token.
+# Applies only to readings in mg/dL with no recognized censor state yet, and
+# only when the device profile declares the numeric codes.
+classify_numeric_censor_codes <- function(glucose_numeric, glucose_censor,
+                                          device_glucose, declared_unit) {
+  codes <- device_glucose$numeric_censor_codes_mg_dl
+  unit_is_mg_dl <- tolower(gsub(" ", "", declared_unit %||% "")) %in% c("mg/dl", "mgdl")
+  if (is.null(codes) || !unit_is_mg_dl) return(glucose_censor)
+  uncensored <- glucose_censor == "none" & is.finite(glucose_numeric)
+  glucose_censor[uncensored & glucose_numeric == codes$low] <- "low"
+  glucose_censor[uncensored & glucose_numeric == codes$high] <- "high"
+  glucose_censor
 }

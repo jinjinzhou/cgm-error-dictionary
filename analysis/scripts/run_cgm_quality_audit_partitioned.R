@@ -21,6 +21,10 @@ script_path <- sub("^--file=", "", script_argument[[1]])
 analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 source(file.path(analysis_root, "R", "cgm_workflow.R"))
 source(file.path(analysis_root, "R", "cgm_device_profiles.R"))
+source(file.path(analysis_root, "R", "cgm_sequence_rules.R"))
+source(file.path(analysis_root, "R", "cgm_quality_handlers.R"))
+source(file.path(analysis_root, "R", "cgm_selective_missingness.R"))
+source(file.path(analysis_root, "R", "cgm_shift_and_missingness_rules.R"))
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (!length(arguments)) {
@@ -379,6 +383,8 @@ summary_rows <- rbindlist(lapply(selected_rule_ids, function(rule_id) {
   )
 }))
 
+label_rules_checked_outside_audit(summary_rows)
+
 set_result <- function(rule_id, status, reason, coverage = "full") {
   target_rule_id <- rule_id
   summary_rows[rule_id == target_rule_id, `:=`(
@@ -660,6 +666,15 @@ set_result("FILE-002", "passed", "Every selected file contained the three requir
 glucose_unit <- tolower(gsub(" ", "", dataset_profile$glucose_unit))
 unit_supported <- glucose_unit %in% c("mg/dl", "mgdl", "mmol/l", "mmoll")
 unit_is_mmol <- glucose_unit %in% c("mmol/l", "mmoll")
+source(file.path(analysis_root, "R", "cgm_unit_checks.R"))
+# FILE-003 row-level screen (detection only); buckets hold complete
+# participants, so per-bucket runs equal whole-dataset runs.
+unit_switch_min_run <- as.integer(
+  rule_by_id[["FILE-003"]]$parameters$unit_switch_min_consecutive_readings %||% 12L
+)
+unit_screen_executed <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+unit_switch_run_count <- 0
 if (!unit_supported) {
   write_issues(
     "FILE-003",
@@ -760,6 +775,13 @@ for (file_ordinal in seq_along(input_files)) {
         }
       }
 
+      # Optional second clock, read as UTC unless it carries a zone designator.
+      system_time <- if ("system_time" %in% names(data)) {
+        parse_cgm_timestamps(data$system_time, "UTC")
+      } else {
+        as.POSIXct(rep(NA_real_, batch_rows), origin = "1970-01-01", tz = "UTC")
+      }
+
       raw_glucose_token <- as.character(data$glucose)
       explicit_censor <- if ("glucose_censor" %in% names(data)) {
         tolower(trimws(as.character(data$glucose_censor)))
@@ -781,6 +803,12 @@ for (file_ordinal in seq_along(input_files)) {
       )
       glucose_numeric <- suppressWarnings(as.numeric(raw_glucose_token))
       if (device_rule_enabled(device_profile, "VALUE-003")) {
+        glucose_censor <- classify_numeric_censor_codes(
+          glucose_numeric, glucose_censor, device_glucose,
+          dataset_profile$glucose_unit
+        )
+      }
+      if (device_rule_enabled(device_profile, "VALUE-003")) {
         glucose_numeric[glucose_censor == "low"] <-
           device_glucose$primary_censor_mapping_mg_dl$low
         glucose_numeric[glucose_censor == "high"] <-
@@ -796,6 +824,7 @@ for (file_ordinal in seq_along(input_files)) {
         patient_id = patient_id,
         raw_patient_id = raw_patient,
         timestamp = parsed_timestamp,
+        system_time = system_time,
         raw_timestamp = as.character(raw_timestamp),
         raw_glucose = if ("glucose_original" %in% names(data)) {
           as.character(data$glucose_original)
@@ -859,6 +888,7 @@ for (file_ordinal in seq_along(input_files)) {
       staging <- batch_audit[which(!batch_audit$invalid_patient), .(
         patient_id,
         timestamp,
+        system_time,
         glucose_value,
         glucose_censor,
         invalid_timestamp,
@@ -1010,7 +1040,42 @@ on.exit(try(close_interval_writer(), silent = TRUE), add = TRUE)
 valid_patient_count <- 0
 participants_with_valid_time <- 0
 regularity_threshold <- profile_definition$metric_estimand$minimum_pct_intervals_within_device_regularity %||% 99
+source(file.path(analysis_root, "R", "cgm_coverage_checks.R"))
+complete002_declared_window <- complete002_window(dataset_profile)
+complete002_interval <- suppressWarnings(as.numeric(
+  device_acquisition$nominal_interval_minutes %||% NA_real_
+))
+complete002_threshold <- as.numeric(
+  rule_by_id[["COMPLETE-002"]]$parameters$primary_minimum_coverage_pct %||% 70
+)
+complete002_ready <- !is.null(complete002_declared_window) &&
+  length(complete002_interval) == 1L && is.finite(complete002_interval) &&
+  complete002_interval > 0
+complete002_participants <- 0
 time_semantics_incomplete <- !timezone_known || identical(timestamp_semantics, "unknown")
+sequence_bounds_apply <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+sequence_parameters <- cgm_sequence_rule_parameters(
+  rule_by_id,
+  analytical_min = if (sequence_bounds_apply) device_glucose$analytical_min_mg_dl else NA_real_,
+  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_,
+  system_time_anchors_bins = dataset_profile$time$system_time_anchors_bins %||% TRUE
+)
+sequence_rule_ids_selected <- intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)
+# The two-clock rules count as executed when any bucket has a second clock.
+sequence_any_system_clock <- FALSE
+sequence_any_dup003 <- FALSE
+# DUP-001 and VALUE-001 compare both clocks when any bucket has a system time.
+any_system_clock <- FALSE
+sequence_value005_not_assessed <- 0
+# DUP-004 runs per bucket; COMPLETE-003 sums per-bucket stratum counts and
+# is evaluated once after the last bucket.
+dup004_selected <- "DUP-004" %in% selected_rule_ids
+complete003_selected <- "COMPLETE-003" %in% selected_rule_ids
+dup004_not_assessed <- 0
+complete003_count_tables <- list()
+complete003_not_assessed <- 0
+complete003_assessed <- 0
 
 message(
   "Processing ", length(active_bucket_ids),
@@ -1061,10 +1126,14 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       is.finite(staged$glucose_value)
   )]
   if (nrow(valid_for_keys)) {
+    # Keys follow the dictionary: participant, display time and system time
+    # (NA on every row when only one clock is mapped).
+    any_system_clock <- any_system_clock || any(!is.na(valid_for_keys$system_time))
     setorder(
       valid_for_keys,
       patient_id,
       timestamp,
+      system_time,
       glucose_value,
       source_file_ordinal,
       source_row_number
@@ -1074,7 +1143,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       source_file_ordinal = first(source_file_ordinal),
       source_row_number = first(source_row_number),
       original_value = as.character(first(glucose_value))
-    ), by = .(patient_id, timestamp, glucose_value)][group_records > 1]
+    ), by = .(patient_id, timestamp, system_time, glucose_value)][group_records > 1]
     write_issues(
       "DUP-001",
       exact_duplicate_groups,
@@ -1090,6 +1159,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       valid_for_keys,
       patient_id,
       timestamp,
+      system_time,
       source_file_ordinal,
       source_row_number
     )
@@ -1100,7 +1170,7 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       maximum_glucose = max(glucose_value),
       source_file_ordinal = first(source_file_ordinal),
       source_row_number = first(source_row_number)
-    ), by = .(patient_id, timestamp)][distinct_glucose > 1]
+    ), by = .(patient_id, timestamp, system_time)][distinct_glucose > 1]
     if (nrow(conflict_groups)) {
       conflict_groups[, original_value := paste0(
         minimum_glucose,
@@ -1116,6 +1186,81 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       original_value = conflict_groups$original_value,
       affected_record_count = conflict_groups$group_records
     )
+  }
+
+  # Sequence-dependent rules (TIME-003, DUP-002, DUP-003, TIME-004, BIN-001,
+  # VALUE-005). Buckets hold complete participants, so per-bucket evaluation
+  # equals whole-dataset evaluation. Detection only.
+  if (length(sequence_rule_ids_selected)) {
+    sequence_result <- detect_cgm_sequence_rules(
+      staged[, .(
+        patient_id,
+        timestamp,
+        system_time,
+        glucose = fifelse(invalid_glucose, NA_real_, glucose_value),
+        source_order = source_file_ordinal * 1e10 + source_row_number,
+        source_file_ordinal,
+        source_row_number
+      )],
+      sequence_parameters,
+      id_columns = c("source_file_ordinal", "source_row_number")
+    )
+    sequence_any_system_clock <- sequence_any_system_clock ||
+      sequence_result$executed[["DUP-002"]]
+    sequence_any_dup003 <- sequence_any_dup003 ||
+      sequence_result$executed[["DUP-003"]]
+    sequence_value005_not_assessed <- sequence_value005_not_assessed +
+      sequence_result$value005_participants_not_assessed
+    for (sequence_rule_id in sequence_rule_ids_selected) {
+      if (!sequence_result$executed[[sequence_rule_id]]) next
+      rule_findings <- sequence_result$findings[[sequence_rule_id]]
+      write_issues(
+        sequence_rule_id,
+        rule_findings,
+        CGM_SEQUENCE_RULE_REASONS[[sequence_rule_id]],
+        scope = cgm_sequence_rule_scope(sequence_rule_id),
+        original_value = rule_findings$original_value,
+        corrected_value = rule_findings$corrected_value,
+        affected_record_count = rule_findings$group_records
+      )
+    }
+  }
+  if (dup004_selected || complete003_selected) {
+    bucket_analysis_records <- if (length(sequence_rule_ids_selected)) {
+      sequence_result$analysis_records
+    } else {
+      detect_cgm_sequence_rules(
+        staged[, .(
+          patient_id, timestamp, system_time,
+          glucose = fifelse(invalid_glucose, NA_real_, glucose_value),
+          source_order = source_file_ordinal * 1e10 + source_row_number,
+          source_file_ordinal, source_row_number
+        )],
+        sequence_parameters,
+        id_columns = c("source_file_ordinal", "source_row_number")
+      )$analysis_records
+    }
+    if (dup004_selected) {
+      dup004 <- detect_dup004_audit(
+        bucket_analysis_records, rule_by_id,
+        c("source_file_ordinal", "source_row_number")
+      )
+      dup004_not_assessed <- dup004_not_assessed + dup004$not_assessed
+      write_issues(
+        "DUP-004",
+        dup004$findings,
+        CGM_SHIFT_MISSINGNESS_REASONS[["DUP-004"]],
+        scope = "participant_session",
+        original_value = dup004$findings$original_value,
+        affected_record_count = dup004$findings$group_records
+      )
+    }
+    if (complete003_selected) {
+      bucket_counts <- complete003_stratum_counts(bucket_analysis_records, config)
+      complete003_count_tables[[length(complete003_count_tables) + 1L]] <- bucket_counts$counts
+      complete003_not_assessed <- complete003_not_assessed + bucket_counts$not_assessed
+      complete003_assessed <- complete003_assessed + bucket_counts$assessed
+    }
   }
 
   censor_groups <- staged[which(
@@ -1140,6 +1285,38 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       original_value = censor_groups$original_value,
       affected_record_count = censor_groups$affected_record_count,
       result_status_override = "warning"
+    )
+  }
+
+  if (unit_screen_executed && "FILE-003" %in% selected_rule_ids) {
+    unit_switch_runs <- detect_unit_switch_runs(
+      staged[, .(
+        patient_id,
+        timestamp,
+        raw_value = fifelse(
+          glucose_censor == "none" & !invalid_glucose,
+          if (unit_is_mmol) glucose_value / 18 else glucose_value,
+          NA_real_
+        ),
+        source_order = source_file_ordinal * 1e10 + source_row_number,
+        source_file_ordinal,
+        source_row_number
+      )],
+      declared_unit_is_mmol = unit_is_mmol,
+      analytical_min_mg_dl = device_glucose$analytical_min_mg_dl,
+      analytical_max_mg_dl = device_glucose$analytical_max_mg_dl,
+      min_run = unit_switch_min_run,
+      id_columns = c("source_file_ordinal", "source_row_number")
+    )
+    unit_switch_run_count <- unit_switch_run_count + nrow(unit_switch_runs)
+    write_issues(
+      "FILE-003",
+      unit_switch_runs,
+      FILE003_UNIT_SWITCH_REASON,
+      scope = "file_or_record",
+      original_value = unit_switch_runs$original_value,
+      affected_record_count = unit_switch_runs$group_records,
+      result_status_override = "failed"
     )
   }
 
@@ -1254,6 +1431,26 @@ for (bucket_position in seq_along(active_bucket_ids)) {
         result_status_override = "warning"
       )
     }
+
+    if (complete002_ready) {
+      window_coverage <- compute_window_coverage(
+        temporal, complete002_declared_window$days, complete002_interval
+      )
+      complete002_participants <- complete002_participants + nrow(window_coverage)
+      low_coverage <- window_coverage[coverage_pct < complete002_threshold]
+      write_issues(
+        "COMPLETE-002",
+        low_coverage,
+        paste0(
+          COMPLETE002_REASON_PREFIX, complete002_threshold, "% (",
+          complete002_declared_window$days, " days from the first reading); reported only, no record is excluded."
+        ),
+        scope = "participant_window",
+        original_value = complete002_original_value(low_coverage),
+        affected_record_count = low_coverage$records_in_window,
+        result_status_override = "warning"
+      )
+    }
   }
 
   if (bucket_position %% 25L == 0L ||
@@ -1263,6 +1460,21 @@ for (bucket_position in seq_along(active_bucket_ids)) {
       "; valid participants ", format(valid_patient_count, big.mark = ",")
     )
   }
+}
+
+if (complete003_selected) {
+  complete003 <- complete003_findings_from_counts(
+    data.table::rbindlist(complete003_count_tables, use.names = TRUE),
+    config
+  )
+  write_issues(
+    "COMPLETE-003",
+    complete003$findings,
+    CGM_SHIFT_MISSINGNESS_REASONS[["COMPLETE-003"]],
+    scope = "participant_or_dataset",
+    original_value = complete003$findings$original_value,
+    affected_record_count = complete003$findings$group_records
+  )
 }
 
 if (is.null(interval_writer)) {
@@ -1305,15 +1517,70 @@ if (is.null(issue_writer)) {
   close_issue_writer()
 }
 
+for (sequence_rule_id in sequence_rule_ids_selected) {
+  rule_executed <- switch(
+    sequence_rule_id,
+    "DUP-002" = sequence_any_system_clock,
+    "DUP-003" = sequence_any_dup003,
+    TRUE
+  )
+  if (rule_executed) {
+    set_result(
+      sequence_rule_id,
+      result_for_findings(sequence_rule_id),
+      cgm_sequence_rule_status_text(
+        sequence_rule_id, finding_counts[[sequence_rule_id]] > 0, TRUE,
+        sequence_value005_not_assessed
+      ),
+      coverage = cgm_sequence_rule_coverage(
+        sequence_rule_id, TRUE, sequence_value005_not_assessed
+      )
+    )
+  } else {
+    set_result(
+      sequence_rule_id,
+      "skipped",
+      cgm_sequence_rule_status_text(
+        sequence_rule_id, FALSE, FALSE,
+        system_clock_mapped = sequence_any_system_clock
+      ),
+      coverage = "not_executed"
+    )
+  }
+}
+
+if (dup004_selected) {
+  set_result(
+    "DUP-004",
+    result_for_findings("DUP-004"),
+    cgm_shift_missingness_status_text("DUP-004", finding_counts[["DUP-004"]] > 0, dup004_not_assessed),
+    coverage = cgm_shift_missingness_coverage("DUP-004", dup004_not_assessed)
+  )
+}
+if (complete003_selected) {
+  set_result(
+    "COMPLETE-003",
+    complete003_result_status(finding_counts[["COMPLETE-003"]] > 0, complete003_assessed),
+    cgm_shift_missingness_status_text(
+      "COMPLETE-003", finding_counts[["COMPLETE-003"]] > 0, complete003_not_assessed,
+      complete003_assessed
+    ),
+    coverage = cgm_shift_missingness_coverage(
+      "COMPLETE-003", complete003_not_assessed, complete003_assessed
+    )
+  )
+}
+
 set_result(
   "FILE-003",
-  if (!unit_supported) "failed" else if (unit_is_mmol) "warning" else "passed",
+  if (!unit_supported || unit_switch_run_count > 0) "failed" else if (unit_is_mmol) "warning" else "passed",
   if (!unit_supported) {
     "The declared glucose unit is unsupported; range checks and metric-definition checks were not executed."
-  } else if (unit_is_mmol) {
-    "The audit view standardized the single declared mmol/L unit to mg/dL; row-level unit variation was not testable."
   } else {
-    "The single declared glucose unit is mg/dL; row-level unit variation was not testable."
+    file003_status_text(
+      unit_supported, unit_is_mmol, unit_switch_run_count,
+      unit_screen_executed, unit_switch_min_run
+    )
   },
   coverage = "partial"
 )
@@ -1359,22 +1626,29 @@ set_result(
 set_result(
   "DUP-001",
   result_for_findings("DUP-001"),
-  if (finding_counts[["DUP-001"]]) {
-    "Exact duplicate canonical patient-time-glucose groups were detected across all input files; dual-clock equality was unavailable."
-  } else {
-    "No exact duplicate canonical patient-time-glucose groups were detected across all input files; dual-clock equality was unavailable."
-  },
+  paste0(
+    if (finding_counts[["DUP-001"]]) {
+      "Exact duplicate canonical patient-time-glucose groups were detected across all input files; "
+    } else {
+      "No exact duplicate canonical patient-time-glucose groups were detected across all input files; "
+    },
+    if (any_system_clock) "display time and system time were both compared" else "only one clock is mapped, so the system clock was not compared",
+    "; source lineage was not compared."
+  ),
   coverage = "partial"
 )
 set_result(
   "VALUE-001",
   result_for_findings("VALUE-001"),
-  if (finding_counts[["VALUE-001"]]) {
-    "Canonical same-timestamp glucose conflicts were detected across all input files; dual-clock grouping was unavailable."
-  } else {
-    "No canonical same-timestamp glucose conflicts were detected across all input files; dual-clock grouping was unavailable."
-  },
-  coverage = "partial"
+  paste0(
+    if (finding_counts[["VALUE-001"]]) {
+      "Canonical same-timestamp glucose conflicts were detected across all input files; "
+    } else {
+      "No canonical same-timestamp glucose conflicts were detected across all input files; "
+    },
+    if (any_system_clock) "display time and system time were both compared." else "only one clock is mapped, so the system clock was not compared."
+  ),
+  coverage = if (any_system_clock) "full" else "partial"
 )
 if (device_rule_enabled(device_profile, "VALUE-003")) {
   set_result(
@@ -1451,16 +1725,28 @@ if (device_rule_enabled(device_profile, "COMPLETE-001")) {
     coverage = "not_executed"
   )
 }
-set_result(
-  "COMPLETE-002",
-  "skipped",
-  if (is.null(dataset_profile$analysis_window)) {
-    "Coverage requires a declared analysis window; none was supplied, so no denominator was invented."
-  } else {
-    "Analysis-window coverage is reserved for a later partitioned-runner version."
-  },
-  coverage = "not_executed"
-)
+if (complete002_ready) {
+  set_result(
+    "COMPLETE-002",
+    if (finding_counts[["COMPLETE-002"]]) "warning" else "passed",
+    paste0(
+      finding_counts[["COMPLETE-002"]], " of ", complete002_participants,
+      " participants have under ", complete002_threshold, "% of the expected readings in the first ",
+      complete002_declared_window$days, " days from their first reading."
+    )
+  )
+} else {
+  set_result(
+    "COMPLETE-002",
+    "skipped",
+    if (is.null(complete002_declared_window)) {
+      "Coverage requires a declared analysis window; none was supplied, so no denominator was invented."
+    } else {
+      paste0("Device profile `", device_profile$id, "` declares no nominal interval, so the expected number of readings is unknown.")
+    },
+    coverage = "not_executed"
+  )
+}
 if (device_rule_enabled(device_profile, "ANALYSIS-003")) {
   set_result(
     "ANALYSIS-003",

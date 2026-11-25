@@ -107,9 +107,7 @@ canonicalize_observations <- function(input_files, dataset_profile, device_profi
   )
   available_optional_columns <- intersect(source_column_names, names(dataset$schema))
   columns_to_collect <- unique(c(required_source_columns, available_optional_columns))
-  data <- dataset |>
-    dplyr::select(dplyr::all_of(columns_to_collect)) |>
-    dplyr::collect()
+  data <- collect_parquet_in_file_order(input_files, columns_to_collect)
   data.table::setDT(data)
   data[, source_record_index := .I]
   for (canonical_name in names(dataset_profile$columns)) {
@@ -140,6 +138,12 @@ canonicalize_observations <- function(input_files, dataset_profile, device_profi
   # engines so the drift guard's count comparison remains meaningful.
   parsed_timestamp <- parse_cgm_timestamps(raw_timestamp, parse_timezone)
   invalid_timestamp <- is.na(parsed_timestamp)
+  # The second clock, parsed as in the audit engines; NA when not mapped.
+  system_time <- if ("system_time" %in% names(data)) {
+    parse_cgm_timestamps(data$system_time, "UTC")
+  } else {
+    as.POSIXct(rep(NA_real_, nrow(data)), origin = "1970-01-01", tz = "UTC")
+  }
 
   raw_glucose_token <- as.character(data$glucose)
   explicit_censor <- if ("glucose_censor" %in% names(data)) {
@@ -161,6 +165,12 @@ canonicalize_observations <- function(input_files, dataset_profile, device_profi
     inferred_censor
   )
   glucose_numeric <- suppressWarnings(as.numeric(raw_glucose_token))
+  if (device_rule_enabled(device_profile, "VALUE-003")) {
+    glucose_censor <- classify_numeric_censor_codes(
+      glucose_numeric, glucose_censor, device_glucose,
+      dataset_profile$glucose_unit
+    )
+  }
   censor_mapped <- rep(FALSE, nrow(data))
   if (device_rule_enabled(device_profile, "VALUE-003")) {
     censor_mapped <- glucose_censor %in% c("low", "high")
@@ -193,6 +203,7 @@ canonicalize_observations <- function(input_files, dataset_profile, device_profi
     patient_id = patient_id,
     raw_patient_id = raw_patient,
     timestamp = parsed_timestamp,
+    system_time = system_time,
     raw_timestamp = as.character(raw_timestamp),
     raw_glucose = if ("glucose_original" %in% names(data)) {
       as.character(data$glucose_original)
@@ -246,14 +257,14 @@ recompute_plan_detections <- function(canonical, device_profile) {
 
   conflict_members <- valid_for_keys[
     , if (data.table::uniqueN(glucose_mg_dl) > 1L) .SD,
-    by = .(patient_id, timestamp)
+    by = .(patient_id, timestamp, system_time)
   ]
   detections[["VALUE-001"]] <- conflict_members$source_record_index
   audit_counts[["VALUE-001"]] <- nrow(conflict_members)
 
   duplicate_extras <- valid_for_keys[
     , if (.N > 1L) .SD[source_record_index != min(source_record_index)],
-    by = .(patient_id, timestamp, glucose_mg_dl)
+    by = .(patient_id, timestamp, system_time, glucose_mg_dl)
   ]
   detections[["DUP-001"]] <- duplicate_extras$source_record_index
   audit_counts[["DUP-001"]] <- nrow(duplicate_extras)
@@ -346,6 +357,11 @@ apply_cleaning_plan <- function(canonical, decision, checklist, run_id,
     pipeline_version = CLEANING_ENGINE_VERSION,
     processing_run_id = run_id
   )
+  # Keep the second clock when one was mapped, so the verification re-audit
+  # compares both clocks for DUP-001 and VALUE-001 as the audit did.
+  if (any(!is.na(canonical$system_time))) {
+    cleaned[, system_time := retained$system_time]
+  }
 
   build_log_rows <- function(rows, rule_ids, action, disposition,
                              standardized_glucose, action_reason) {

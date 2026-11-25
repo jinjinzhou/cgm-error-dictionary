@@ -73,7 +73,7 @@
     },
     "FILE-003": {
       "plain": "You do not know whether glucose is in mg/dL or mmol/L, or the unit changes mid-file.",
-      "detector": "# Declare the unit once. Never infer it from the value range.\nstopifnot(unit %in% c(\"mg/dL\", \"mmol/L\"))\nif (unit == \"mmol/L\") cgm$glucose <- cgm$glucose * 18",
+      "detector": "# Declare the unit once. Never infer it from the value range.\nstopifnot(unit %in% c(\"mg/dL\", \"mmol/L\"))\nif (unit == \"mmol/L\") cgm$glucose <- cgm$glucose * 18\n# Flag (do not convert) an hour or more of readings that fit the other unit\nlo <- if (unit == \"mg/dL\") 39 / 18 else 39; hi <- if (unit == \"mg/dL\") 401 / 18 else 401\ncgm |> arrange(pid, ts) |> group_by(pid) |>\n  mutate(run = consecutive_id(glucose >= lo & glucose <= hi)) |>\n  group_by(pid, run) |> filter(all(glucose >= lo & glucose <= hi), n() >= 12)",
       "fixture": {
         "columns": [
           "glucose",
@@ -100,7 +100,7 @@
       },
       "ml_impact": "An 18-fold scale error in part of the data is catastrophic for any model and invisible to most loss curves.",
       "evidence": {
-        "synthetic": "Unit-dependent checks are skipped when the unit is unknown rather than guessed."
+        "synthetic": "Unit-dependent checks are skipped when the unit is unknown rather than guessed. The four mmol/L days in tool-audit test file F11 are flagged as two runs (1,128 of 1,152 readings); no other test file is flagged."
       }
     },
     "ID-001": {
@@ -179,7 +179,7 @@
     },
     "TIME-004": {
       "plain": "A reading is stamped one to three seconds before a 5-minute boundary, so it lands in the wrong bin and looks like a duplicate of the reading before it.",
-      "detector": "cgm |> mutate(bin = bin5(display_time)) |> group_by(pid, bin) |>\n  mutate(span = as.numeric(max(display_time) - min(display_time), units = \"secs\")) |>\n  ungroup() |>\n  filter(span >= 297, span < 300, display_time == max(display_time)) |>\n  mutate(display_time_corrected = display_time + (300 - span))",
+      "detector": "cgm |> mutate(bin = bin5(display_time)) |> group_by(pid, bin) |>\n  mutate(span   = as.numeric(max(display_time) - min(display_time), units = \"secs\"),\n         latest = display_time == max(display_time)) |>   # latest reading within its own bin\n  ungroup() |>\n  filter(span >= 297, span < 300, latest) |>\n  mutate(display_time_corrected = display_time + (300 - span))",
       "fixture": {
         "columns": [
           "display_time",
@@ -250,7 +250,7 @@
       }
     },
     "DUP-002": {
-      "plain": "One display-time slot maps to two different system-time slots, so the device recorded the same displayed moment on two different internal clocks.",
+      "plain": "One display-time slot maps to two different system-time slots, so the device recorded the same displayed moment on two different internal clocks. Possible causes include a display clock set back (end of daylight saving time, travel west, a manual correction) and readings stored again with a different system time, for example after an upload from another device.",
       "detector": "cgm |> mutate(db = bin5(display_time), sb = bin5(system_time)) |>\n  group_by(pid, db) |> filter(n_distinct(sb) > 1)       # whole group is the conflict",
       "fixture": {
         "columns": [
@@ -286,7 +286,7 @@
       }
     },
     "DUP-003": {
-      "plain": "One system-time slot maps to two different display-time slots: the mirror image of DUP-002.",
+      "plain": "One system-time slot maps to two different display-time slots: the mirror image of DUP-002. Possible causes include a change of the device time or time zone (travel, daylight saving, a manual correction) and two display devices set to different times.",
       "detector": "cgm |> mutate(db = bin5(display_time), sb = bin5(system_time)) |>\n  group_by(pid, sb) |> filter(n_distinct(db) > 1)",
       "ml_impact": "Same as DUP-002: a segment appears at two clock times.",
       "evidence": {
@@ -295,11 +295,11 @@
     },
     "DUP-004": {
       "plain": "A run of readings is repeated later with a fixed offset, such as exactly one hour or one day, which is what a re-uploaded file with a clock change looks like.",
-      "detector": "# For each pid and shift s in c(60, 300, 1440) minutes:\n#   take every 12-reading window at exact 5-min cadence,\n#   compare its glucose vector with the window starting s minutes later,\n#   flag when the two vectors are identical and the windows do not overlap.\n# Reference implementation: analysis/R/cgm_quality_handlers.R, detect_fixed_shift_sequences()",
+      "detector": "# For each pid: follow each reading to the one 5 min later (copies may\n# interleave with the original readings), then compare glucose runs:\n#   shifts 60, 300, 1440 min: flag >= 12 identical readings\n#   any other shift (found from repeated 36-reading windows): flag >= 36\n# Not reported: runs of Low/High codes (39/401), runs with < 3 distinct\n# values (flat lines are SIGNAL-002), overlapping windows.\n# Reference implementation: analysis/R/cgm_quality_handlers.R, detect_fixed_shift_sequences()",
       "ml_impact": "A copied day inflates apparent stability and can leak an identical sequence across a time-based split.",
       "evidence": {
-        "synthetic": "45 of 45 injected sequences recovered. Background recurrence: 0 candidates in 50 iid and 50 autocorrelated 7-day traces, 1 in 50 low-innovation traces; flat and exactly daily-periodic stress traces are all flagged, by design.",
-        "note": "Runs as a standalone detector; not yet part of the main audit runner."
+        "synthetic": "45 of 45 injected sequences recovered; a day repeated with a 62-minute shift found. Background recurrence: 0 candidates in 50 iid, 50 autocorrelated, 50 low-innovation and 50 flat 7-day traces; exactly daily-periodic stress traces are flagged, by design. No finding in the 17 other tool-audit files.",
+        "note": "Runs in both audit engines; a finding goes to review by a person and changes no data."
       }
     },
     "VALUE-001": {
@@ -341,8 +341,8 @@
       }
     },
     "VALUE-003": {
-      "plain": "The device said Low or High instead of a number. It is a censored reading, not a measurement of 39 or 401.",
-      "detector": "cgm |> mutate(\n  censor  = case_when(glucose_raw %in% c(\"Low\", \"LO\")  ~ \"low\",\n                      glucose_raw %in% c(\"High\", \"HI\") ~ \"high\"),\n  glucose = case_when(censor == \"low\"  ~ 39,\n                      censor == \"high\" ~ 401,\n                      TRUE ~ suppressWarnings(as.numeric(glucose_raw))))\n# Keep `censor`. Re-run metrics with 40/400 and with exclusion as sensitivity analyses.",
+      "plain": "The device said Low or High instead of a number, or wrote its numeric code for Low or High (39 and 401 mg/dL in Dexcom exports). It is a censored reading, not a measurement of 39 or 401.",
+      "detector": "cgm |> mutate(\n  censor  = case_when(glucose_raw %in% c(\"Low\", \"LO\", \"39\")   ~ \"low\",   # 39/401: only where the\n                      glucose_raw %in% c(\"High\", \"HI\", \"401\") ~ \"high\"), # device writes numeric codes\n  glucose = case_when(censor == \"low\"  ~ 39,\n                      censor == \"high\" ~ 401,\n                      TRUE ~ suppressWarnings(as.numeric(glucose_raw))))\n# Keep `censor`. Re-run metrics with 40/400 and with exclusion as sensitivity analyses.",
       "fixture": {
         "columns": [
           "glucose_raw",
@@ -482,7 +482,7 @@
     },
     "BIN-001": {
       "plain": "After the boundary shift, a 5-minute slot still holds more than one reading for the same person.",
-      "detector": "cgm |> mutate(bin = bin5(display_time_corrected)) |>\n  group_by(pid, bin) |> filter(n() > 1)            # whole bin is the conflict group",
+      "detector": "# on rows left after DUP-001 copies, VALUE-001, DUP-002/003 and VALUE-004 are set aside\ncgm |> mutate(bin = bin5(display_time_corrected)) |>\n  group_by(pid, bin) |> filter(n() > 1)            # whole bin is the conflict group",
       "fixture": {
         "columns": [
           "display_time",
@@ -603,10 +603,10 @@
     },
     "COMPLETE-002": {
       "plain": "A participant wore the sensor for too little of the analysis window to trust their summary metrics.",
-      "detector": "cgm |> group_by(pid) |>\n  summarise(days = as.numeric(max(ts) - min(ts), units = \"days\"),\n            coverage = n() / (days * 288)) |>\n  filter(coverage < 0.70)           # report; do not exclude by default",
+      "detector": "# dataset profile:  analysis_window: {days: 14, anchor: first_reading}\ncgm |> group_by(pid) |>\n  mutate(start = min(ts)) |>\n  filter(ts < start + lubridate::days(14)) |>\n  summarise(coverage = n_distinct(floor(as.numeric(ts - start, units = \"mins\") / 5))\n                       / (14 * 288)) |>\n  filter(coverage < 0.70)           # report; do not exclude by default\n# Reference implementation: analysis/R/cgm_coverage_checks.R, compute_window_coverage()",
       "ml_impact": "Low-coverage participants have noisy targets and biased means; report coverage as a feature or weight rather than dropping them.",
       "evidence": {
-        "synthetic": "Coverage calculation exercised in the smoke test."
+        "synthetic": "Both audit engines flag the participants below 70% of a declared 14-day window on a deterministic fixture; duplicates and readings after the window do not count."
       }
     },
     "COMPLETE-003": {
@@ -627,10 +627,10 @@
     },
     "ANALYSIS-002": {
       "plain": "A value was invented across a gap that is too long, or across a sensor change.",
-      "detector": "cgm |> arrange(pid, ts) |> group_by(pid) |>\n  mutate(gap_min = as.numeric(ts - lag(ts), units = \"mins\"),\n         segment = cumsum(is.na(gap_min) | gap_min > 15 |\n                          sensor_id != lag(sensor_id))) |>\n  # interpolate only inside a segment, never across one",
+      "detector": "# analysis/R/cgm_interpolation_checks.R\ngrid <- gap_aware_grid(raw, \"pid\", \"ts\", \"glucose\",\n                       interval_minutes = 5, max_gap_minutes = 15,\n                       session_col = \"sensor_id\")\n# segments break at gap > 15 min or a sensor change; approx() runs inside a\n# segment only, so nothing is invented across a gap\nflags <- detect_interpolation_across_gaps(raw, derived, \"pid\", \"ts\",\n                                          max_gap_minutes = 15,\n                                          session_col = \"sensor_id\")",
       "ml_impact": "Interpolated stretches are smooth and predictable; a forecaster trained on them looks better than it is.",
       "evidence": {
-        "note": "No synthetic test yet."
+        "synthetic": "A naive grid across a 40-minute gap, a sensor change and the series ends was flagged; the gap-aware grid had no flags and kept every raw reading."
       }
     },
     "ANALYSIS-003": {
@@ -679,10 +679,10 @@
     },
     "PROV-003": {
       "plain": "Running the same code on the same input twice gives different counts or metrics.",
-      "detector": "a <- run_pipeline(raw); b <- run_pipeline(raw)\nstopifnot(identical(a$counts, b$counts))\nstopifnot(isTRUE(all.equal(a$metrics, b$metrics, tolerance = 1e-6)))",
+      "detector": "# analysis/scripts/check_idempotence.R RUN_A RUN_B  (exit 0 identical, 1 not)\ncmp <- compare_run_directories(run_a, run_b, tolerance = 1e-6)\n# tables compared after sorting rows; run ids, run times and fingerprints of\n# generated files excluded\nstopifnot(all(cmp$identical))",
       "ml_impact": "Non-deterministic preprocessing makes every model comparison confounded by the run.",
       "evidence": {
-        "note": "No synthetic repeat-run test yet."
+        "synthetic": "Repeat in-memory, partitioned and approved-pipeline runs on identical inputs were identical; a changed reading was detected."
       }
     },
     "PRIVACY-001": {
@@ -874,8 +874,8 @@
       "identity_session"
     ],
     [
-      "Dual-clock conflicts spanning more than 24 hours",
-      "DUP-002 and DUP-003 only consider conflicts within 24 hours. Longer spans, for example after travel across time zones, are neither removed nor flagged, so an analyst cannot find them.",
+      "Dual-clock conflicts longer than 24 hours",
+      "DUP-002 and DUP-003 have no time limit. The VHA pipeline removed only conflicts within 24 hours; longer ones, for example after travel across time zones, were neither removed nor flagged there and reached TIME-004, BIN-001 and VALUE-005.",
       "timestamp"
     ],
     [

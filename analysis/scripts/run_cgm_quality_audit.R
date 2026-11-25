@@ -13,6 +13,10 @@ script_path <- sub("^--file=", "", script_argument[[1]])
 analysis_root <- normalizePath(file.path(dirname(script_path), ".."))
 source(file.path(analysis_root, "R", "cgm_workflow.R"))
 source(file.path(analysis_root, "R", "cgm_device_profiles.R"))
+source(file.path(analysis_root, "R", "cgm_sequence_rules.R"))
+source(file.path(analysis_root, "R", "cgm_quality_handlers.R"))
+source(file.path(analysis_root, "R", "cgm_selective_missingness.R"))
+source(file.path(analysis_root, "R", "cgm_shift_and_missingness_rules.R"))
 
 arguments <- commandArgs(trailingOnly = TRUE)
 if (!length(arguments)) {
@@ -297,9 +301,7 @@ if (row_count > max_rows_in_memory) {
 }
 
 message("Collecting ", format(row_count, big.mark = ","), " rows for audit...")
-data <- dataset |>
-  dplyr::select(dplyr::all_of(columns_to_collect)) |>
-  dplyr::collect()
+data <- collect_parquet_in_file_order(input_files, columns_to_collect)
 setDT(data)
 data[, source_record_index := .I]
 
@@ -322,6 +324,14 @@ raw_timestamp <- data$timestamp
 # daylight-saving instant) must not degrade every other timestamp.
 parsed_timestamp <- parse_cgm_timestamps(raw_timestamp, parse_timezone)
 invalid_timestamp <- is.na(parsed_timestamp)
+# Optional second clock (columns.system_time): the device system clock, read
+# as UTC unless the value carries its own zone designator. Used only by the
+# two-clock checks DUP-002 and DUP-003.
+system_time <- if ("system_time" %in% names(data)) {
+  parse_cgm_timestamps(data$system_time, "UTC")
+} else {
+  as.POSIXct(rep(NA_real_, nrow(data)), origin = "1970-01-01", tz = "UTC")
+}
 
 raw_glucose <- data$glucose
 raw_glucose_token <- as.character(raw_glucose)
@@ -349,6 +359,12 @@ glucose_censor <- fifelse(
 )
 glucose_numeric <- suppressWarnings(as.numeric(raw_glucose_token))
 if (device_rule_enabled(device_profile, "VALUE-003")) {
+  glucose_censor <- classify_numeric_censor_codes(
+    glucose_numeric, glucose_censor, device_glucose,
+    dataset_profile$glucose_unit
+  )
+}
+if (device_rule_enabled(device_profile, "VALUE-003")) {
   glucose_numeric[glucose_censor == "low"] <-
     device_glucose$primary_censor_mapping_mg_dl$low
   glucose_numeric[glucose_censor == "high"] <-
@@ -369,6 +385,7 @@ audit <- data.table(
   patient_id = patient_id,
   raw_patient_id = raw_patient,
   timestamp = parsed_timestamp,
+  system_time = system_time,
   raw_timestamp = as.character(raw_timestamp),
   raw_glucose = if ("glucose_original" %in% names(data)) {
     as.character(data$glucose_original)
@@ -416,6 +433,8 @@ summary_rows <- rbindlist(lapply(selected_rule_ids, function(rule_id) {
     affected_participant_pct = 0
   )
 }))
+
+label_rules_checked_outside_audit(summary_rows)
 
 set_result <- function(rule_id, status, reason, coverage = "full") {
   target_rule_id <- rule_id
@@ -498,6 +517,47 @@ result_for_findings <- function(rule_id, findings) {
 set_result("FILE-001", "passed", "Every selected Parquet file exposed a readable schema.")
 set_result("FILE-002", "passed", "Every selected file contained the three required mapped columns.")
 
+source(file.path(analysis_root, "R", "cgm_unit_checks.R"))
+# FILE-003 row-level screen (detection only): a sustained run of readings
+# whose values fit the other unit. Needs the device-profile analytical bounds.
+unit_switch_min_run <- as.integer(
+  rule_by_id[["FILE-003"]]$parameters$unit_switch_min_consecutive_readings %||% 12L
+)
+unit_screen_executed <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+unit_switch_runs <- if (unit_screen_executed) {
+  detect_unit_switch_runs(
+    audit[!invalid_patient, .(
+      patient_id,
+      timestamp,
+      raw_value = fifelse(
+        glucose_censor == "none" & !invalid_glucose,
+        if (unit_is_mmol) glucose_mg_dl / 18 else glucose_mg_dl,
+        NA_real_
+      ),
+      source_order = source_record_index,
+      source_record_index
+    )],
+    declared_unit_is_mmol = unit_is_mmol,
+    analytical_min_mg_dl = device_glucose$analytical_min_mg_dl,
+    analytical_max_mg_dl = device_glucose$analytical_max_mg_dl,
+    min_run = unit_switch_min_run,
+    id_columns = "source_record_index"
+  )
+} else {
+  data.table()
+}
+if (nrow(unit_switch_runs)) {
+  add_issues(
+    "FILE-003",
+    unit_switch_runs,
+    FILE003_UNIT_SWITCH_REASON,
+    scope = "file_or_record",
+    original_value = unit_switch_runs$original_value,
+    affected_record_count = unit_switch_runs$group_records
+  )
+}
+
 if (!unit_supported) {
   unit_issue <- data.table(dummy = 1L)
   add_issues(
@@ -507,12 +567,6 @@ if (!unit_supported) {
     scope = "file_or_record",
     original_value = dataset_profile$glucose_unit,
     affected_record_count = row_count
-  )
-  set_result(
-    "FILE-003",
-    "failed",
-    "The declared glucose unit is unsupported; value checks are not interpretable and row-level unit variation was not testable.",
-    coverage = "partial"
   )
 } else if (unit_is_mmol) {
   unit_issue <- data.table(dummy = 1L)
@@ -525,20 +579,16 @@ if (!unit_supported) {
     corrected_value = "mg/dL",
     affected_record_count = row_count
   )
-  set_result(
-    "FILE-003",
-    "warning",
-    "The audit view standardized the single declared mmol/L unit to mg/dL; row-level unit variation was not testable.",
-    coverage = "partial"
-  )
-} else {
-  set_result(
-    "FILE-003",
-    "passed",
-    "The single declared glucose unit is mg/dL; row-level unit variation was not testable.",
-    coverage = "partial"
-  )
 }
+set_result(
+  "FILE-003",
+  if (!unit_supported || nrow(unit_switch_runs)) "failed" else if (unit_is_mmol) "warning" else "passed",
+  file003_status_text(
+    unit_supported, unit_is_mmol, nrow(unit_switch_runs),
+    unit_screen_executed, unit_switch_min_run
+  ),
+  coverage = "partial"
+)
 
 id_rows <- audit[invalid_patient]
 add_issues(
@@ -623,10 +673,17 @@ valid_for_keys <- audit[
   !invalid_patient & !invalid_timestamp & !invalid_glucose &
     is.finite(glucose_mg_dl)
 ]
+# DUP-001 and VALUE-001 compare both clocks, as the dictionary defines them.
+# Without a mapped system clock, system_time is NA on every row and the key
+# reduces to participant and display time.
+two_clocks <- any(!is.na(audit$system_time))
+clock_note <- if (two_clocks) {
+  "display time and system time were both compared"
+} else "only one clock is mapped, so the system clock was not compared"
 exact_duplicate_groups <- valid_for_keys[, .(
   group_records = .N,
   first_source_record_index = min(source_record_index)
-), by = .(patient_id, timestamp, glucose_mg_dl)][group_records > 1L]
+), by = .(patient_id, timestamp, system_time, glucose_mg_dl)][group_records > 1L]
 if (nrow(exact_duplicate_groups)) {
   duplicate_issue_data <- exact_duplicate_groups[, .(
     patient_id,
@@ -647,7 +704,10 @@ if (nrow(exact_duplicate_groups)) {
 set_result(
   "DUP-001",
   result_for_findings("DUP-001", nrow(exact_duplicate_groups) > 0),
-  if (nrow(exact_duplicate_groups)) "Exact duplicate canonical patient-time-glucose groups were detected; dual-clock equality was unavailable." else "No exact duplicate canonical patient-time-glucose groups were detected; dual-clock equality was unavailable.",
+  paste0(
+    if (nrow(exact_duplicate_groups)) "Exact duplicate canonical patient-time-glucose groups were detected; " else "No exact duplicate canonical patient-time-glucose groups were detected; ",
+    clock_note, "; source lineage was not compared."
+  ),
   coverage = "partial"
 )
 
@@ -657,7 +717,7 @@ conflict_groups <- valid_for_keys[, .(
   minimum_glucose = min(glucose_mg_dl),
   maximum_glucose = max(glucose_mg_dl),
   first_source_record_index = min(source_record_index)
-), by = .(patient_id, timestamp)][distinct_glucose > 1L]
+), by = .(patient_id, timestamp, system_time)][distinct_glucose > 1L]
 if (nrow(conflict_groups)) {
   conflict_issue_data <- conflict_groups[, .(
     patient_id,
@@ -678,8 +738,11 @@ if (nrow(conflict_groups)) {
 set_result(
   "VALUE-001",
   result_for_findings("VALUE-001", nrow(conflict_groups) > 0),
-  if (nrow(conflict_groups)) "Canonical same-timestamp glucose conflicts were detected; dual-clock conflict grouping was unavailable." else "No canonical same-timestamp glucose conflicts were detected; dual-clock conflict grouping was unavailable.",
-  coverage = "partial"
+  paste0(
+    if (nrow(conflict_groups)) "Canonical same-timestamp glucose conflicts were detected; " else "No canonical same-timestamp glucose conflicts were detected; ",
+    clock_note, "."
+  ),
+  coverage = if (two_clocks) "full" else "partial"
 )
 
 censor_groups <- audit[glucose_censor %in% c("low", "high"), .(
@@ -770,6 +833,104 @@ if (!device_rule_enabled(device_profile, "VALUE-004")) {
   )
 }
 
+# Sequence-dependent rules (TIME-003, DUP-002, DUP-003, TIME-004, BIN-001,
+# VALUE-005). Detection only; every finding routes to human review.
+sequence_bounds_apply <- unit_supported &&
+  device_rule_enabled(device_profile, "VALUE-004")
+sequence_parameters <- cgm_sequence_rule_parameters(
+  rule_by_id,
+  analytical_min = if (sequence_bounds_apply) device_glucose$analytical_min_mg_dl else NA_real_,
+  analytical_max = if (sequence_bounds_apply) device_glucose$analytical_max_mg_dl else NA_real_,
+  system_time_anchors_bins = dataset_profile$time$system_time_anchors_bins %||% TRUE
+)
+sequence_result <- detect_cgm_sequence_rules(
+  audit[!invalid_patient, .(
+    patient_id,
+    timestamp,
+    system_time,
+    glucose = fifelse(invalid_glucose, NA_real_, glucose_mg_dl),
+    source_order = source_record_index,
+    source_record_index
+  )],
+  sequence_parameters,
+  id_columns = "source_record_index"
+)
+for (sequence_rule_id in intersect(CGM_SEQUENCE_RULE_IDS, selected_rule_ids)) {
+  rule_findings <- sequence_result$findings[[sequence_rule_id]]
+  rule_executed <- sequence_result$executed[[sequence_rule_id]]
+  if (rule_executed) {
+    add_issues(
+      sequence_rule_id,
+      rule_findings,
+      CGM_SEQUENCE_RULE_REASONS[[sequence_rule_id]],
+      scope = cgm_sequence_rule_scope(sequence_rule_id),
+      original_value = rule_findings$original_value,
+      corrected_value = rule_findings$corrected_value,
+      affected_record_count = rule_findings$group_records
+    )
+  }
+  set_result(
+    sequence_rule_id,
+    if (!rule_executed) "skipped" else result_for_findings(
+      sequence_rule_id, nrow(rule_findings) > 0
+    ),
+    cgm_sequence_rule_status_text(
+      sequence_rule_id, nrow(rule_findings) > 0, rule_executed,
+      sequence_result$value005_participants_not_assessed,
+      system_clock_mapped = two_clocks
+    ),
+    coverage = cgm_sequence_rule_coverage(
+      sequence_rule_id, rule_executed,
+      sequence_result$value005_participants_not_assessed
+    )
+  )
+}
+
+# DUP-004 and COMPLETE-003, on the records the sequence rules left in place.
+# Detection only: DUP-004 routes to human review, COMPLETE-003 is carried
+# forward as an analysis review item.
+analysis_records <- sequence_result$analysis_records
+if ("DUP-004" %in% selected_rule_ids) {
+  dup004 <- detect_dup004_audit(analysis_records, rule_by_id, "source_record_index")
+  add_issues(
+    "DUP-004",
+    dup004$findings,
+    CGM_SHIFT_MISSINGNESS_REASONS[["DUP-004"]],
+    scope = "participant_session",
+    original_value = dup004$findings$original_value,
+    affected_record_count = dup004$findings$group_records
+  )
+  set_result(
+    "DUP-004",
+    result_for_findings("DUP-004", nrow(dup004$findings) > 0),
+    cgm_shift_missingness_status_text("DUP-004", nrow(dup004$findings) > 0, dup004$not_assessed),
+    coverage = cgm_shift_missingness_coverage("DUP-004", dup004$not_assessed)
+  )
+}
+if ("COMPLETE-003" %in% selected_rule_ids) {
+  complete003_counts <- complete003_stratum_counts(analysis_records, config)
+  complete003 <- complete003_findings_from_counts(complete003_counts$counts, config)
+  add_issues(
+    "COMPLETE-003",
+    complete003$findings,
+    CGM_SHIFT_MISSINGNESS_REASONS[["COMPLETE-003"]],
+    scope = "participant_or_dataset",
+    original_value = complete003$findings$original_value,
+    affected_record_count = complete003$findings$group_records
+  )
+  set_result(
+    "COMPLETE-003",
+    complete003_result_status(nrow(complete003$findings) > 0, complete003_counts$assessed),
+    cgm_shift_missingness_status_text(
+      "COMPLETE-003", nrow(complete003$findings) > 0, complete003_counts$not_assessed,
+      complete003_counts$assessed
+    ),
+    coverage = cgm_shift_missingness_coverage(
+      "COMPLETE-003", complete003_counts$not_assessed, complete003_counts$assessed
+    )
+  )
+}
+
 temporal <- audit[
   !invalid_patient & !invalid_timestamp,
   .(patient_id, timestamp, source_record_index)
@@ -854,19 +1015,53 @@ if (device_rule_enabled(device_profile, "COMPLETE-001")) {
   )
 }
 
-if (is.null(dataset_profile$analysis_window)) {
+source(file.path(analysis_root, "R", "cgm_coverage_checks.R"))
+complete002_declared_window <- complete002_window(dataset_profile)
+complete002_interval <- suppressWarnings(as.numeric(
+  device_acquisition$nominal_interval_minutes %||% NA_real_
+))
+complete002_threshold <- as.numeric(
+  rule_by_id[["COMPLETE-002"]]$parameters$primary_minimum_coverage_pct %||% 70
+)
+if (is.null(complete002_declared_window)) {
   set_result(
     "COMPLETE-002",
     "skipped",
     "Coverage requires a declared analysis window; none was supplied, so no denominator was invented.",
     coverage = "not_executed"
   )
-} else {
+} else if (length(complete002_interval) != 1L || !is.finite(complete002_interval) ||
+           complete002_interval <= 0) {
   set_result(
     "COMPLETE-002",
     "skipped",
-    "Analysis-window coverage is reserved for audit runner version 0.2.0.",
+    paste0("Device profile `", device_profile$id, "` declares no nominal interval, so the expected number of readings is unknown."),
     coverage = "not_executed"
+  )
+} else {
+  window_coverage <- compute_window_coverage(
+    temporal, complete002_declared_window$days, complete002_interval
+  )
+  low_coverage <- window_coverage[coverage_pct < complete002_threshold]
+  add_issues(
+    "COMPLETE-002",
+    low_coverage,
+    paste0(
+      COMPLETE002_REASON_PREFIX, complete002_threshold, "% (",
+      complete002_declared_window$days, " days from the first reading); reported only, no record is excluded."
+    ),
+    scope = "participant_window",
+    original_value = complete002_original_value(low_coverage),
+    affected_record_count = low_coverage$records_in_window
+  )
+  set_result(
+    "COMPLETE-002",
+    if (nrow(low_coverage)) "warning" else "passed",
+    paste0(
+      nrow(low_coverage), " of ", nrow(window_coverage),
+      " participants have under ", complete002_threshold, "% of the expected readings in the first ",
+      complete002_declared_window$days, " days from their first reading."
+    )
   )
 }
 
@@ -1221,7 +1416,7 @@ report_lines <- c(
   "- Inspect `scope_limited_rules.csv`; a partial check is not evidence that the entire checklist rule passed.",
   "- Use timing-aware metric sensitivity when ANALYSIS-003 is a warning.",
   "- Preserve the input Parquet files; this audit produced no cleaned dataset.",
-  "- Keep the output under the source data's access controls: `PRIVACY-001` is not automated and the issue log can contain participant identifiers.",
+  "- Keep the output under the source data's access controls: `PRIVACY-001` is checked outside the audit by `analysis/scripts/preflight_release_privacy.R` and the issue log can contain participant identifiers.",
   "",
   "## Assumptions and open questions",
   "",

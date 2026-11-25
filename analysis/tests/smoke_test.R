@@ -243,11 +243,23 @@ value005_test_status <- system2(
 )
 stopifnot(identical(value005_test_status, 0L))
 
+value003_numeric_codes_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "value003_numeric_codes_test.R")
+)
+stopifnot(identical(value003_numeric_codes_test_status, 0L))
+
 complete003_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "complete003_selective_missingness_test.R")
 )
 stopifnot(identical(complete003_test_status, 0L))
+
+unit_switch_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "unit_switch_test.R")
+)
+stopifnot(identical(unit_switch_test_status, 0L))
 
 checklist <- read_quality_checklist(
   read_analysis_config(temporary_config_path)
@@ -328,6 +340,30 @@ partitioned_audit_test_status <- system2(
 )
 stopifnot(identical(partitioned_audit_test_status, 0L))
 
+file_order_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "file_order_test.R")
+)
+stopifnot(identical(file_order_test_status, 0L))
+
+sequence_rules_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "sequence_rules_test.R")
+)
+stopifnot(identical(sequence_rules_test_status, 0L))
+
+dup004_complete003_audit_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "dup004_complete003_audit_test.R")
+)
+stopifnot(identical(dup004_complete003_audit_test_status, 0L))
+
+two_clock_keys_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "two_clock_keys_test.R")
+)
+stopifnot(identical(two_clock_keys_test_status, 0L))
+
 partitioned_preflight_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "partitioned_preflight_test.R")
@@ -346,11 +382,29 @@ clinical_metric_registry_test_status <- system2(
 )
 stopifnot(identical(clinical_metric_registry_test_status, 0L))
 
+dup004_shift_and_censoring_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "dup004_shift_and_censoring_test.R")
+)
+stopifnot(identical(dup004_shift_and_censoring_test_status, 0L))
+
 hypoglycemia_event_definition_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "hypoglycemia_event_definition_test.R")
 )
 stopifnot(identical(hypoglycemia_event_definition_test_status, 0L))
+
+interpolation_checks_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "interpolation_checks_test.R")
+)
+stopifnot(identical(interpolation_checks_test_status, 0L))
+
+idempotence_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "idempotence_test.R")
+)
+stopifnot(identical(idempotence_test_status, 0L))
 
 hypoglycemia_event_analysis_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
@@ -363,6 +417,12 @@ evidence_registry_test_status <- system2(
   file.path(analysis_root, "tests", "evidence_registry_test.R")
 )
 stopifnot(identical(evidence_registry_test_status, 0L))
+
+complete002_coverage_test_status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  file.path(analysis_root, "tests", "complete002_coverage_test.R")
+)
+stopifnot(identical(complete002_coverage_test_status, 0L))
 
 rule_evidence_basis_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),

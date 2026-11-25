@@ -149,6 +149,9 @@ layers:
         arrow_type: timestamp[us, tz=UTC]
       - name: glucose_original
         arrow_type: string
+      - name: system_time
+        arrow_type: timestamp[us, tz=UTC]
+        description: The device system clock, kept when the dataset profile maps one, so a re-audit compares both clocks.
       - name: pipeline_version
         arrow_type: string
 

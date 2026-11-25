@@ -68,7 +68,7 @@ reference_detectors <- function(data,
     note <- sprintf("%s rows lack a second clock", format(sum(usable & is.na(d$s)), big.mark = ","))
     add("DUP-002", "one display-time bin, several system-time bins", sum(d$clash_display), people_of(d$clash_display), note)
     add("DUP-002", sprintf("of these, system times within %d hours", clock_limit_hours), sum(d$near_display), people_of(d$near_display),
-        "the 24-hour limit in the dictionary entry")
+        "the limit used by the VHA pipeline; the dictionary sets none")
     if (system_anchor) {
       d[both, c("clash_system", "near_system") := {
         clash <- uniqueN(display_bin) > 1L
@@ -76,7 +76,7 @@ reference_detectors <- function(data,
       }, by = .(patient_id, system_bin)]
       add("DUP-003", "one system-time bin, several display-time bins", sum(d$clash_system), people_of(d$clash_system), note)
       add("DUP-003", sprintf("of these, display times within %d hours", clock_limit_hours), sum(d$near_system), people_of(d$near_system),
-          "the 24-hour limit in the dictionary entry")
+          "the limit used by the VHA pipeline; the dictionary sets none")
     } else {
       add("DUP-003", "one system-time bin, several display-time bins", NA, NA, "not checked: second clock cannot anchor a bin")
     }

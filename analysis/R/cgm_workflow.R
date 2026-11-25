@@ -2598,3 +2598,27 @@ run_injection_benchmark_analysis <- function(config_path) {
   )
   run$output_directory
 }
+
+# Read Parquet files into one data frame, keeping rows in input-file order and
+# in row order within each file. Arrow dataset scans do not guarantee order
+# across files, so row-position identifiers (source_record_index) and
+# order-dependent rules (TIME-003, DUP-001 keep-first) would otherwise vary
+# from run to run. Types follow the dataset schema, as a dataset scan would;
+# a column absent from one file is filled with nulls.
+collect_parquet_in_file_order <- function(input_files, columns) {
+  dataset_schema <- arrow::open_dataset(input_files, format = "parquet")$schema
+  columns <- intersect(columns, names(dataset_schema))
+  target <- arrow::schema(lapply(columns, function(name) {
+    dataset_schema$GetFieldByName(name)
+  }))
+  tables <- lapply(input_files, function(path) {
+    table <- arrow::read_parquet(path, as_data_frame = FALSE)
+    for (name in setdiff(columns, names(table))) {
+      table[[name]] <- arrow::Array$create(rep(NA, table$num_rows))$cast(
+        target$GetFieldByName(name)$type
+      )
+    }
+    table$SelectColumns(match(columns, names(table)) - 1L)$cast(target)
+  })
+  as.data.frame(do.call(arrow::concat_tables, tables))
+}

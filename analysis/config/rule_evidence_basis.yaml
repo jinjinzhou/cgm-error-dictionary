@@ -43,7 +43,7 @@ entries:
     external_source_ids: [INTEROP-OPENMHEALTH, DEVICE-DEXCOM-EGV-V3, CLIN-TRIALS-2023, CGM-CGMANALYSIS-2019, CGM-GLU-2020, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-SOFTWARE-SYSTEMATIC-2024]
     parameter_status: source_defined
     rationale: Glucose units must be explicit because mg/dL and mmol/L require conversion and drive all range classifications.
-    claim_boundary: The value range alone must not be used to infer an undocumented unit.
+    claim_boundary: The value range alone must not be used to infer an undocumented unit. The row-level screen therefore only flags a sustained run of values that fit the other unit for review and never converts it; its 12-consecutive-reading threshold (one hour at five-minute cadence) is a project setting, not an external standard.
 
   - rule_id: ID-001
     evidence_basis: framework_plus_project
@@ -106,7 +106,7 @@ entries:
     external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2021]
     parameter_status: project_prespecified
     rationale: An exact glucose sequence in two distinct regular-cadence windows can screen for duplicated ingestion or a clock transformation, while overlap and flatline recurrence require separate handling.
-    claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
+    claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. The longer run required at unlisted shifts (36 readings), the exclusion of censored codes, and the three-distinct-value requirement are project choices that trade sensitivity for fewer chance matches. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
 
   - rule_id: VALUE-001
     evidence_basis: framework_plus_project
@@ -253,7 +253,7 @@ entries:
     external_source_ids: [PROV-OPENLINEAGE-RUN-FACETS, DQ-OHDSI-2021]
     parameter_status: structural
     rationale: Same-code reruns on identical inputs should preserve analytical content after excluding intentional run metadata.
-    claim_boundary: No synthetic repeat-run test is registered yet; same-code reruns do not establish cross-environment reproducibility.
+    claim_boundary: Synthetic same-environment repeat runs are tested; same-code reruns do not establish cross-environment reproducibility.
 
   - rule_id: PRIVACY-001
     evidence_basis: framework_plus_project

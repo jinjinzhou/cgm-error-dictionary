@@ -10,12 +10,20 @@ columns:
   patient_id: participant_id
   timestamp: reading_time
   glucose: glucose_mg_dl
+  # Optional: the device system clock (for example Dexcom systemTime), read as
+  # UTC. Used by the two-clock checks DUP-002 and DUP-003, and compared with
+  # the display time by DUP-001 and VALUE-001.
+  # system_time: system_time
 
 time:
   # Use an IANA timezone such as America/Los_Angeles only when documented.
   timezone: unknown
   # Examples: offset_aware_instant, local_wall_time, unknown.
   timestamp_semantics: unknown
+  # Optional, default true. Set false when the system clock cannot group
+  # readings into 5-minute bins (for example a transmitter counter that
+  # restarts): DUP-002 still uses it, DUP-003 is not run.
+  # system_time_anchors_bins: false
 
 # Select a governed source-specific profile. Keep `unverified` until the actual
 # device, labeling region, and export source have been confirmed.

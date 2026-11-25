@@ -23,6 +23,16 @@
       "minLength": 1,
       "description": "Short project or study identifier."
     },
+    "analysis_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["days"],
+      "description": "Per-participant analysis window for COMPLETE-002 coverage: `days` from each participant's first reading.",
+      "properties": {
+        "days": {"type": "number", "exclusiveMinimum": 0},
+        "anchor": {"type": "string", "enum": ["first_reading"]}
+      }
+    },
     "input": {
       "type": "object",
       "additionalProperties": false,
@@ -60,6 +70,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Source column mapped to the canonical glucose value or source token."
+        },
+        "system_time": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional source column holding the device system clock (for example Dexcom systemTime). Read as UTC unless a value carries its own zone designator. Used by the two-clock checks DUP-002 and DUP-003 (reported as not executed when absent) and compared with the display time by DUP-001 and VALUE-001."
         }
       }
     },
@@ -82,6 +97,10 @@
             "unknown"
           ],
           "description": "Declared meaning of the source timestamp, not an inference from its appearance."
+        },
+        "system_time_anchors_bins": {
+          "type": "boolean",
+          "description": "Optional; default true. Set false when the mapped system clock cannot group readings into bins, for example a transmitter counter that restarts. DUP-002 still uses it; DUP-003 is not run."
         }
       }
     },

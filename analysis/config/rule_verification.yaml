@@ -38,11 +38,12 @@ entries:
   - rule_id: FILE-003
     verification_status: partially_evaluated
     repository_handlers: [run_cgm_quality_audit.R, run_cgm_quality_audit_partitioned.R]
-    evaluated_datasets: [deterministic_profile_audit_fixture, deterministic_unknown_unit_fixture]
+    evaluated_datasets: [deterministic_profile_audit_fixture, deterministic_unknown_unit_fixture, tool_audit_test_files, deterministic_unit_switch_fixture]
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/partitioned_audit_test.R
-    claim_boundary: The runners validate one declared file-level unit, support an internal mmol/L-to-mg/dL audit view, and skip unit-dependent checks when the unit is unknown; row-level unit variation and production conversion outputs remain unverified.
+      - ../tests/unit_switch_test.R
+    claim_boundary: The runners validate one declared file-level unit, support an internal mmol/L-to-mg/dL audit view, and skip unit-dependent checks when the unit is unknown. Both runners also flag, for human review, a run of at least 12 consecutive readings whose values fit the other unit (tool-audit file F11); the flagged readings are not converted or assigned a unit. A switch that leaves values plausible in both units, a per-row unit column, and production conversion outputs remain unverified.
 
   - rule_id: ID-001
     verification_status: partially_evaluated
@@ -83,7 +84,8 @@ entries:
     evidence_paths:
       - ../tests/partitioned_audit_test.R
       - ../tests/partitioned_audit_scale_validation.R
-    claim_boundary: Verifies exact-signature detection, including global cross-file recovery in the partitioned engine. It does not detect near-duplicates or establish clinical validity.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies exact-signature detection, including global cross-file recovery in the partitioned engine, and that a mapped system clock is part of the signature (same display time and glucose with a different system time is not a copy) in both engines and in cleaning. It does not compare source lineage, detect near-duplicates or establish clinical validity.
 
   - rule_id: VALUE-001
     verification_status: workflow_smoke_test_passed
@@ -92,7 +94,8 @@ entries:
     evidence_paths:
       - ../tests/partitioned_audit_test.R
       - ../tests/partitioned_audit_scale_validation.R
-    claim_boundary: Verifies exact same-time conflict detection, including global cross-file recovery in the partitioned engine. It does not identify the physiologically correct value.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies exact same-time conflict detection, including global cross-file recovery in the partitioned engine, and that a mapped system clock is part of the key (different system times are not one conflict group) in both engines and in cleaning. It does not identify the physiologically correct value.
 
   - rule_id: VALUE-002
     verification_status: workflow_smoke_test_passed
@@ -131,11 +134,12 @@ entries:
   - rule_id: VALUE-003
     verification_status: workflow_smoke_test_passed
     repository_handlers: [run_cgm_quality_audit.R, reference_detectors.R]
-    evaluated_datasets: [deterministic_profile_audit_fixture, tool_audit_test_files]
+    evaluated_datasets: [deterministic_profile_audit_fixture, tool_audit_test_files, deterministic_numeric_censor_code_fixture]
     evidence_paths:
       - ../tests/profile_audit_test.R
       - ../tests/reference_detectors_fixture_test.R
-    claim_boundary: Verifies that Low and High censor states are preserved and reported rather than coerced to missing, including tool-audit test files F12A and F12B. It does not recover the censored glucose value or establish a universal device mapping.
+      - ../tests/value003_numeric_codes_test.R
+    claim_boundary: Verifies that Low and High censor states are preserved and reported rather than coerced to missing, including tool-audit test files F12A and F12B. Where a device profile declares numeric_censor_codes_mg_dl (the Dexcom-family profiles, 39 and 401 mg/dL), numeric readings equal to those codes are classified the same way in both audit engines and the cleaning engine. It does not recover the censored glucose value or establish a universal device mapping.
 
   - rule_id: COMPLETE-001
     verification_status: workflow_smoke_test_passed
@@ -148,19 +152,22 @@ entries:
 
   - rule_id: COMPLETE-002
     verification_status: workflow_smoke_test_passed
-    repository_handlers: [compute_patient_metrics_arrow, compute_patient_metrics_data_frame]
-    evaluated_datasets: [synthetic_smoke_fixture]
+    repository_handlers: [compute_window_coverage, run_cgm_quality_audit.R, run_cgm_quality_audit_partitioned.R, compute_patient_metrics_arrow, compute_patient_metrics_data_frame]
+    evaluated_datasets: [synthetic_smoke_fixture, deterministic_window_coverage_fixture]
     evidence_paths:
+      - ../R/cgm_coverage_checks.R
+      - ../tests/complete002_coverage_test.R
       - ../tests/smoke_test.R
-    claim_boundary: Exercises the record-coverage calculation on the synthetic smoke fixture; no coverage threshold is validated.
+    claim_boundary: When the dataset profile declares analysis_window (days from each participant's first reading), both audit engines report participants whose occupied cadence slots fall below primary_minimum_coverage_pct of the expected readings; duplicates cannot raise coverage and readings after the window do not count. Verified on a deterministic fixture; report only, nothing is excluded. The 70-percent threshold is a clinical-report benchmark and is not validated for every research estimand.
 
   - rule_id: COMPLETE-003
     verification_status: workflow_smoke_test_passed
-    repository_handlers: [build_complete003_gap_transitions, summarise_complete003_gap_risk, run_complete003_selective_missingness_data_frame]
-    evaluated_datasets: [deterministic_COMPLETE003_selective_missingness_fixture]
+    repository_handlers: [build_complete003_gap_transitions, summarise_complete003_gap_risk, run_complete003_selective_missingness_data_frame, complete003_stratum_counts, complete003_findings_from_counts]
+    evaluated_datasets: [deterministic_COMPLETE003_selective_missingness_fixture, deterministic_dup004_complete003_audit_fixture]
     evidence_paths:
       - ../tests/complete003_selective_missingness_test.R
-    claim_boundary: Verifies the declared transition-level estimand, canonical five-minute gap mechanics, terminal right-censoring, and censor-state and masked-sensor stratification on deterministic fixtures. It does not establish causal missingness, glucose values during gaps, or a preferred correction.
+      - ../tests/dup004_complete003_audit_test.R
+    claim_boundary: Verifies the declared transition-level estimand, canonical five-minute gap mechanics, terminal right-censoring, and censor-state and masked-sensor stratification on deterministic fixtures. Both audit runners report the glucose-range, UTC-hour, UTC-period and rate-of-change strata (coverage partial; censor state, device and source time zone are compared only by the standalone handler), with the same result whether evaluated at once or summed over participant buckets. It does not establish causal missingness, glucose values during gaps, or a preferred correction.
 
   - rule_id: ANALYSIS-003
     verification_status: partially_evaluated
@@ -208,18 +215,23 @@ entries:
     claim_boundary: Verifies run manifests, row-count invariants, and checksums for the companion and partitioned runs on synthetic fixtures. As limitations, manifests record configuration, checklist, data-contract, device-registry, and runner versions, input checksums, outputs, and the run identifier, but not the code commit; the audit runners do not record the R and package versions (the patient-impact module does); no dataset changelog is produced although the entry requires one; and a derived file made outside these scripts cannot be linked back to its run.
 
   - rule_id: ANALYSIS-002
-    verification_status: not_verified
-    repository_handlers: []
-    evaluated_datasets: []
-    evidence_paths: []
-    claim_boundary: No handler or test in this repository yet. The complete rule also needs sensor-session boundaries.
+    verification_status: workflow_smoke_test_passed
+    repository_handlers: [gap_aware_grid, detect_interpolation_across_gaps]
+    evaluated_datasets: [deterministic_gap_and_sensor_change_fixture]
+    evidence_paths:
+      - ../R/cgm_interpolation_checks.R
+      - ../tests/interpolation_checks_test.R
+    claim_boundary: detect_interpolation_across_gaps() flags derived values made by interpolating across a gap longer than maximum_interpolation_gap_minutes, across a declared sensor/session boundary, or beyond the raw readings; gap_aware_grid() resamples within segments only and keeps raw readings unchanged. Verified on a deterministic fixture. Sensor-session boundaries are checked only when the dataset supplies a session column, and the audit runners do not call these functions; they apply to analysis code that resamples or imputes.
 
   - rule_id: PROV-003
-    verification_status: not_verified
-    repository_handlers: [idempotence_test.R]
-    evaluated_datasets: []
-    evidence_paths: []
-    claim_boundary: idempotence_test.R compares two existing run directories; no synthetic repeat-run test is registered yet.
+    verification_status: workflow_smoke_test_passed
+    repository_handlers: [compare_run_directories, check_idempotence.R]
+    evaluated_datasets: [deterministic_repeat_run_fixture]
+    evidence_paths:
+      - ../R/cgm_idempotence.R
+      - ../scripts/check_idempotence.R
+      - ../tests/idempotence_test.R
+    claim_boundary: Two in-memory audits, two partitioned audits of three files, and two approved audit-decide-clean pipelines on identical synthetic inputs gave identical tables, decisions and cleaned layers after run identifiers, run times and fingerprints of generated files were excluded; a changed reading was reported as a difference. Same-environment reruns only; this does not establish cross-environment reproducibility.
 
   - rule_id: PRIVACY-001
     verification_status: workflow_smoke_test_passed
@@ -235,7 +247,8 @@ entries:
     evaluated_datasets: [deterministic_priority_rule_fixture]
     evidence_paths:
       - ../tests/priority_rule_handlers_test.R
-    claim_boundary: Verifies mechanism-neutral detection when one patient/display-time bin maps to multiple system-time bins, including positive, negative, missing-time, and input-immutability checks. It does not identify the correct timestamp or apply an exclusion.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies mechanism-neutral detection when one patient/display-time bin maps to multiple system-time bins, including positive, negative, missing-time, and input-immutability checks, and that it still runs when the second clock is declared unable to anchor bins (time.system_time_anchors_bins false). It does not identify the correct timestamp or apply an exclusion.
 
   - rule_id: DUP-003
     verification_status: workflow_smoke_test_passed
@@ -243,16 +256,19 @@ entries:
     evaluated_datasets: [deterministic_priority_rule_fixture]
     evidence_paths:
       - ../tests/priority_rule_handlers_test.R
-    claim_boundary: Verifies mechanism-neutral reverse-mapping detection when one patient/system-time bin maps to multiple display-time bins, including positive, negative, missing-time, and input-immutability checks. It does not identify the correct timestamp or apply an exclusion.
+      - ../tests/two_clock_keys_test.R
+    claim_boundary: Verifies mechanism-neutral reverse-mapping detection when one patient/system-time bin maps to multiple display-time bins, including positive, negative, missing-time, and input-immutability checks, and that it is not run when the second clock is declared unable to anchor bins (time.system_time_anchors_bins false). It does not identify the correct timestamp or apply an exclusion.
 
   - rule_id: DUP-004
     verification_status: controlled_benchmark_passed
     repository_handlers: [detect_fixed_shift_sequences, run_dup004_background_recurrence_benchmark.R]
-    evaluated_datasets: [deterministic_priority_rule_fixture, five_family_synthetic_recurrence_benchmark, injected_exact_sequence_benchmark]
+    evaluated_datasets: [deterministic_priority_rule_fixture, five_family_synthetic_recurrence_benchmark, injected_exact_sequence_benchmark, tool_audit_fixtures]
     evidence_paths:
       - ../tests/priority_rule_handlers_test.R
       - ../tests/dup004_background_recurrence_test.R
-    claim_boundary: Verifies audit-only detection of an exact, regular-five-minute, nonoverlapping two-window signature for 12 readings and configured shifts of 60, 300, and 1440 minutes. All 45 injected sequences were recovered; no candidate occurred in 50 iid or 50 autocorrelated seven-day traces, one occurred in 50 low-innovation traces, and the deliberately flat and exactly daily-periodic stress families were all flagged. These synthetic results estimate signature recurrence and recovery, not mechanism-level precision, prevalence in real data, physiological validity, or an action. Mismatch-permitting settings remain unsupported, and the rule is not integrated into the main audit runners.
+      - ../tests/dup004_shift_and_censoring_test.R
+      - ../tests/dup004_complete003_audit_test.R
+    claim_boundary: Verifies audit-only detection of an exact, regular-five-minute, nonoverlapping two-window signature of at least 12 readings at the listed shifts (60, 300, 1440 minutes) and of at least 36 readings at any other shift, including shifts that are not multiples of the cadence and copies that interleave with the original readings. Runs of censored codes (39/401) and runs with fewer than three distinct values are not reported. All 45 injected sequences were recovered; no candidate occurred in 50 iid, 50 autocorrelated, 50 low-innovation, or 50 piecewise-flat seven-day traces, and every exactly daily-periodic stress trace was flagged. In the tool-audit fixtures, the day repeated with a 62-minute shift (F15) was found and the other 17 files gave no finding. These synthetic results estimate signature recurrence and recovery, not mechanism-level precision, prevalence in real data, physiological validity, or an action. Mismatch-permitting settings remain unsupported. Both audit runners run the rule on the records left after exact copies, same-time conflicts, two-clock conflicts and out-of-range values are set aside (dup004_complete003_audit_test.R); a finding routes to human review and no record is changed.
 
   - rule_id: BIN-001
     verification_status: workflow_smoke_test_passed

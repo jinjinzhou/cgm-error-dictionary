@@ -114,7 +114,7 @@ PRIOR_REPORTS = {
 CANDIDATE_RULES = [
     ("Days with more than 288 readings", "A 5-minute device cannot produce more than 288 readings in a day. A direct per-day count catches duplication that DUP-001 to BIN-001 miss, since those rules only see it indirectly.", "duplicate_conflict"),
     ("Unmapped or many-to-one participant identifiers", "When a study identifier is joined to a source identifier, some source ids may not map and one study id may map to several source ids. ID-001 does not cover the many-to-one case.", "identity_session"),
-    ("Dual-clock conflicts spanning more than 24 hours", "DUP-002 and DUP-003 only consider conflicts within 24 hours. Longer spans, for example after travel across time zones, are neither removed nor flagged, so an analyst cannot find them.", "timestamp"),
+    ("Dual-clock conflicts longer than 24 hours", "DUP-002 and DUP-003 have no time limit. The VHA pipeline removed only conflicts within 24 hours; longer ones, for example after travel across time zones, were neither removed nor flagged there and reached TIME-004, BIN-001 and VALUE-005.", "timestamp"),
     ("Unused device lineage fields", "Exports often carry a transmitter id, transmitter time, and upload or generation fields. These are exactly the fields DUP-001, DUP-004, and ID-002 ask for, and pipelines rarely use them.", "identity_session"),
     ("Sensor sessions", "Sensor session boundaries (each sensor is worn for a fixed number of days) would give ANALYSIS-002 and SIGNAL-003 the context they lack.", "completeness"),
     ("Sparse periods at the start and end of a data extract", "Readings far before or after the main collection period can be sparse. No entry sets an inclusion window.", "completeness"),
@@ -154,11 +154,16 @@ stopifnot(length(missing) == 0)""",
         plain="You do not know whether glucose is in mg/dL or mmol/L, or the unit changes mid-file.",
         detector="""# Declare the unit once. Never infer it from the value range.
 stopifnot(unit %in% c("mg/dL", "mmol/L"))
-if (unit == "mmol/L") cgm$glucose <- cgm$glucose * 18""",
+if (unit == "mmol/L") cgm$glucose <- cgm$glucose * 18
+# Flag (do not convert) an hour or more of readings that fit the other unit
+lo <- if (unit == "mg/dL") 39 / 18 else 39; hi <- if (unit == "mg/dL") 401 / 18 else 401
+cgm |> arrange(pid, ts) |> group_by(pid) |>
+  mutate(run = consecutive_id(glucose >= lo & glucose <= hi)) |>
+  group_by(pid, run) |> filter(all(glucose >= lo & glucose <= hi), n() >= 12)""",
         fixture=dict(columns=["glucose", "unit", "flag"],
                      rows=[["180", "mg/dL", ""], ["10.0", "mmol/L", "convert ×18 → 180"], ["7.2", "(missing)", "FILE-003: unit unknown"]]),
         ml_impact="An 18-fold scale error in part of the data is catastrophic for any model and invisible to most loss curves.",
-        evidence=dict(synthetic="Unit-dependent checks are skipped when the unit is unknown rather than guessed."),
+        evidence=dict(synthetic="Unit-dependent checks are skipped when the unit is unknown rather than guessed. The four mmol/L days in tool-audit test file F11 are flagged as two runs (1,128 of 1,152 readings); no other test file is flagged."),
     ),
     # ------------------------------------------------------- identity_session
     "ID-001": dict(
@@ -206,9 +211,10 @@ cgm |> filter(is.na(ts))""",
     "TIME-004": dict(
         plain="A reading is stamped one to three seconds before a 5-minute boundary, so it lands in the wrong bin and looks like a duplicate of the reading before it.",
         detector="""cgm |> mutate(bin = bin5(display_time)) |> group_by(pid, bin) |>
-  mutate(span = as.numeric(max(display_time) - min(display_time), units = "secs")) |>
+  mutate(span   = as.numeric(max(display_time) - min(display_time), units = "secs"),
+         latest = display_time == max(display_time)) |>   # latest reading within its own bin
   ungroup() |>
-  filter(span >= 297, span < 300, display_time == max(display_time)) |>
+  filter(span >= 297, span < 300, latest) |>
   mutate(display_time_corrected = display_time + (300 - span))""",
         fixture=dict(columns=["display_time", "bin", "span (s)", "flag"],
                      rows=[["08:00:02", "08:00", "", ""], ["08:04:59", "08:00", "297", "TIME-004 → 08:05:02"], ["08:10:01", "08:10", "", ""]]),
@@ -228,7 +234,7 @@ cgm |> filter(is.na(ts))""",
                       synthetic="One injected duplicate recovered (1 record)."),
     ),
     "DUP-002": dict(
-        plain="One display-time slot maps to two different system-time slots, so the device recorded the same displayed moment on two different internal clocks.",
+        plain="One display-time slot maps to two different system-time slots, so the device recorded the same displayed moment on two different internal clocks. Possible causes include a display clock set back (end of daylight saving time, travel west, a manual correction) and readings stored again with a different system time, for example after an upload from another device.",
         detector="""cgm |> mutate(db = bin5(display_time), sb = bin5(system_time)) |>
   group_by(pid, db) |> filter(n_distinct(sb) > 1)       # whole group is the conflict""",
         fixture=dict(columns=["display_time", "system_time", "glucose", "flag"],
@@ -238,7 +244,7 @@ cgm |> filter(is.na(ts))""",
                       synthetic="Deterministic fixture: positive, negative, missing-time, and immutability cases pass."),
     ),
     "DUP-003": dict(
-        plain="One system-time slot maps to two different display-time slots: the mirror image of DUP-002.",
+        plain="One system-time slot maps to two different display-time slots: the mirror image of DUP-002. Possible causes include a change of the device time or time zone (travel, daylight saving, a manual correction) and two display devices set to different times.",
         detector="""cgm |> mutate(db = bin5(display_time), sb = bin5(system_time)) |>
   group_by(pid, sb) |> filter(n_distinct(db) > 1)""",
         ml_impact="Same as DUP-002: a segment appears at two clock times.",
@@ -247,14 +253,16 @@ cgm |> filter(is.na(ts))""",
     ),
     "DUP-004": dict(
         plain="A run of readings is repeated later with a fixed offset, such as exactly one hour or one day, which is what a re-uploaded file with a clock change looks like.",
-        detector="""# For each pid and shift s in c(60, 300, 1440) minutes:
-#   take every 12-reading window at exact 5-min cadence,
-#   compare its glucose vector with the window starting s minutes later,
-#   flag when the two vectors are identical and the windows do not overlap.
+        detector="""# For each pid: follow each reading to the one 5 min later (copies may
+# interleave with the original readings), then compare glucose runs:
+#   shifts 60, 300, 1440 min: flag >= 12 identical readings
+#   any other shift (found from repeated 36-reading windows): flag >= 36
+# Not reported: runs of Low/High codes (39/401), runs with < 3 distinct
+# values (flat lines are SIGNAL-002), overlapping windows.
 # Reference implementation: analysis/R/cgm_quality_handlers.R, detect_fixed_shift_sequences()""",
         ml_impact="A copied day inflates apparent stability and can leak an identical sequence across a time-based split.",
-        evidence=dict(synthetic="45 of 45 injected sequences recovered. Background recurrence: 0 candidates in 50 iid and 50 autocorrelated 7-day traces, 1 in 50 low-innovation traces; flat and exactly daily-periodic stress traces are all flagged, by design.",
-                      note="Runs as a standalone detector; not yet part of the main audit runner."),
+        evidence=dict(synthetic="45 of 45 injected sequences recovered; a day repeated with a 62-minute shift found. Background recurrence: 0 candidates in 50 iid, 50 autocorrelated, 50 low-innovation and 50 flat 7-day traces; exactly daily-periodic stress traces are flagged, by design. No finding in the 17 other tool-audit files.",
+                      note="Runs in both audit engines; a finding goes to review by a person and changes no data."),
     ),
     # ----------------------------------------------------------- glucose_value
     "VALUE-001": dict(
@@ -278,10 +286,10 @@ cgm |> filter(is.na(glucose_raw) | glucose_raw == "" |
                       synthetic="One injected unrecognized token recovered."),
     ),
     "VALUE-003": dict(
-        plain="The device said Low or High instead of a number. It is a censored reading, not a measurement of 39 or 401.",
+        plain="The device said Low or High instead of a number, or wrote its numeric code for Low or High (39 and 401 mg/dL in Dexcom exports). It is a censored reading, not a measurement of 39 or 401.",
         detector="""cgm |> mutate(
-  censor  = case_when(glucose_raw %in% c("Low", "LO")  ~ "low",
-                      glucose_raw %in% c("High", "HI") ~ "high"),
+  censor  = case_when(glucose_raw %in% c("Low", "LO", "39")   ~ "low",   # 39/401: only where the
+                      glucose_raw %in% c("High", "HI", "401") ~ "high"), # device writes numeric codes
   glucose = case_when(censor == "low"  ~ 39,
                       censor == "high" ~ 401,
                       TRUE ~ suppressWarnings(as.numeric(glucose_raw))))
@@ -326,7 +334,8 @@ isolated <- caps |> anti_join(support, by = c("pid", "ts"))  # flagged for sensi
     ),
     "BIN-001": dict(
         plain="After the boundary shift, a 5-minute slot still holds more than one reading for the same person.",
-        detector="""cgm |> mutate(bin = bin5(display_time_corrected)) |>
+        detector="""# on rows left after DUP-001 copies, VALUE-001, DUP-002/003 and VALUE-004 are set aside
+cgm |> mutate(bin = bin5(display_time_corrected)) |>
   group_by(pid, bin) |> filter(n() > 1)            # whole bin is the conflict group""",
         fixture=dict(columns=["display_time", "bin", "glucose", "flag"],
                      rows=[["08:00:02", "08:00", "150", "BIN-001 group"], ["08:02:40", "08:00", "171", "BIN-001 group"], ["08:05:01", "08:05", "152", ""]]),
@@ -377,13 +386,17 @@ isolated <- caps |> anti_join(support, by = c("pid", "ts"))  # flagged for sensi
     ),
     "COMPLETE-002": dict(
         plain="A participant wore the sensor for too little of the analysis window to trust their summary metrics.",
-        detector="""cgm |> group_by(pid) |>
-  summarise(days = as.numeric(max(ts) - min(ts), units = "days"),
-            coverage = n() / (days * 288)) |>
-  filter(coverage < 0.70)           # report; do not exclude by default""",
+        detector="""# dataset profile:  analysis_window: {days: 14, anchor: first_reading}
+cgm |> group_by(pid) |>
+  mutate(start = min(ts)) |>
+  filter(ts < start + lubridate::days(14)) |>
+  summarise(coverage = n_distinct(floor(as.numeric(ts - start, units = "mins") / 5))
+                       / (14 * 288)) |>
+  filter(coverage < 0.70)           # report; do not exclude by default
+# Reference implementation: analysis/R/cgm_coverage_checks.R, compute_window_coverage()""",
         ml_impact="Low-coverage participants have noisy targets and biased means; report coverage as a feature or weight rather than dropping them.",
         evidence=dict(
-                      synthetic="Coverage calculation exercised in the smoke test."),
+                      synthetic="Both audit engines flag the participants below 70% of a declared 14-day window on a deterministic fixture; duplicates and readings after the window do not count."),
     ),
     "COMPLETE-003": dict(
         plain="Gaps are more likely after certain glucose values or at certain hours, so the missing data are not missing at random.",
@@ -408,13 +421,17 @@ bin5 <- function(t) as.POSIXct(floor(as.numeric(t) / 300) * 300, tz = "UTC")
     ),
     "ANALYSIS-002": dict(
         plain="A value was invented across a gap that is too long, or across a sensor change.",
-        detector="""cgm |> arrange(pid, ts) |> group_by(pid) |>
-  mutate(gap_min = as.numeric(ts - lag(ts), units = "mins"),
-         segment = cumsum(is.na(gap_min) | gap_min > 15 |
-                          sensor_id != lag(sensor_id))) |>
-  # interpolate only inside a segment, never across one""",
+        detector="""# analysis/R/cgm_interpolation_checks.R
+grid <- gap_aware_grid(raw, "pid", "ts", "glucose",
+                       interval_minutes = 5, max_gap_minutes = 15,
+                       session_col = "sensor_id")
+# segments break at gap > 15 min or a sensor change; approx() runs inside a
+# segment only, so nothing is invented across a gap
+flags <- detect_interpolation_across_gaps(raw, derived, "pid", "ts",
+                                          max_gap_minutes = 15,
+                                          session_col = "sensor_id")""",
         ml_impact="Interpolated stretches are smooth and predictable; a forecaster trained on them looks better than it is.",
-        evidence=dict(note="No synthetic test yet."),
+        evidence=dict(synthetic="A naive grid across a 40-minute gap, a sensor change and the series ends was flagged; the gap-aware grid had no flags and kept every raw reading."),
     ),
     "ANALYSIS-003": dict(
         plain="Percent-of-readings was reported as percent-of-time although the readings are not evenly spaced.",
@@ -474,11 +491,13 @@ yaml::write_yaml(manifest, file.path(out, "run_manifest.yaml"))""",
     ),
     "PROV-003": dict(
         plain="Running the same code on the same input twice gives different counts or metrics.",
-        detector="""a <- run_pipeline(raw); b <- run_pipeline(raw)
-stopifnot(identical(a$counts, b$counts))
-stopifnot(isTRUE(all.equal(a$metrics, b$metrics, tolerance = 1e-6)))""",
+        detector="""# analysis/scripts/check_idempotence.R RUN_A RUN_B  (exit 0 identical, 1 not)
+cmp <- compare_run_directories(run_a, run_b, tolerance = 1e-6)
+# tables compared after sorting rows; run ids, run times and fingerprints of
+# generated files excluded
+stopifnot(all(cmp$identical))""",
         ml_impact="Non-deterministic preprocessing makes every model comparison confounded by the run.",
-        evidence=dict(note="No synthetic repeat-run test yet."),
+        evidence=dict(synthetic="Repeat in-memory, partitioned and approved-pipeline runs on identical inputs were identical; a changed reading was detected."),
     ),
     # ---------------------------------------------------------- privacy_release
     "PRIVACY-001": dict(
