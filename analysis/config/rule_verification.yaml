@@ -1,7 +1,7 @@
 verification_registry:
   id: cgm-rule-verification-registry
   version: 0.4.0
-  checklist_version: 0.2.10
+  checklist_version: 0.3.0
   default_for_unlisted_rule: not_verified
   statuses:
     controlled_benchmark_passed: Known injected signatures were detected and scored against deterministic truth.

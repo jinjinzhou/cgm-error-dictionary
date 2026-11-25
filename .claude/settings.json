@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Rscript --version)",
+      "Bash(Rscript analysis/scripts/init_cgm_project.R:*)",
+      "Bash(Rscript analysis/scripts/describe_cgm_source.R:*)",
+      "Bash(Rscript analysis/scripts/run_for_agent.R:*)",
+      "Bash(Rscript analysis/scripts/summarize_run_for_agent.R:*)",
+      "Bash(Rscript analysis/scripts/show_flagged_cases.R:*)",
+      "Bash(Rscript analysis/scripts/query_flagged_cases.R:*)"
+    ],
+    "deny": [
+      "Read(//**/*.parquet)",
+      "Read(//**/results/**)",
+      "Read(//**/review/**)",
+      "Read(//**/source_description.yaml)",
+      "Read(//**/intake_review.generated.yaml)",
+      "Read(//**/schema_inventory.generated.csv)",
+      "Read(//**/*participant_burden*)",
+      "Read(//**/agent_logs/**)",
+      "Edit(//**/agent_access.yaml)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_agent_command.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

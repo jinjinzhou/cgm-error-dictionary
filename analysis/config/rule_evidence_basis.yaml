@@ -2,7 +2,7 @@ rule_evidence_basis:
   id: cgm-rule-evidence-basis
   version: 0.2.0
   checklist_id: cgm-data-quality-checklist
-  checklist_version: 0.2.10
+  checklist_version: 0.3.0
   evidence_registry_version: 1.1.0
   last_reviewed: 2026-08-04
   evidence_basis_levels:

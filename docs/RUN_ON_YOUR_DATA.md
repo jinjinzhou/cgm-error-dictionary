@@ -4,6 +4,9 @@ This guide takes a CGM dataset from a file to an audit report and, if you
 approve, a cleaned copy. Nothing in this repository ever changes your input
 file. Allow about 30 minutes the first time.
 
+To do the same in a conversation with a coding agent (Claude Code or
+Codex), see `AGENT_WORKFLOW.md`.
+
 ## 0. Install
 
 ```bash
@@ -138,8 +141,9 @@ Rscript analysis/scripts/audit_decide_clean.R ~/Projects/my_cgm_audit/dataset_pr
   --approved-by "Your Name" --approval-note "Read the review packet on 2026-10-09"
 ```
 
-Only definite errors inside the policy's limits are removed. Everything else
-stays and is listed for review. The cleaning step writes a new folder with:
+Only the entries the cleaning policy lists, within its limits, change data;
+being definite is not enough. Low and High readings (VALUE-003) are kept,
+with their original code. Everything else stays and is listed for review. The cleaning step writes a new folder with:
 
 - `observations_cleaned.parquet`, the cleaned copy
 - `cleaning_log.parquet`, one row per excluded or standardized record, with
@@ -448,7 +452,7 @@ never glucose values or identifiers.
 | `cleaning_report.md` | after cleaning | The result in words: approver, rows in, retained, standardized and excluded, and the readings excluded under each entry |
 | `cleaning_manifest.yaml` | after cleaning, or when cleaning stopped at the participant limit | Approver, counts (rows in = retained + excluded), findings left for review, and versions; if cleaning stopped, the reason |
 | `participant_burden.csv` | after cleaning | One row per participant: readings with a valid time, readings excluded, and their share. Names participants |
-| `participant_burden_at_stop.csv` | only when cleaning stopped | The same table, written instead of a cleaned copy when cleaning runs without a named approver and a participant would lose more than the policy allows. Names participants |
+| `participant_burden_at_stop.csv` | only when cleaning stopped | The same table, written instead of a cleaned copy when cleaning runs without a designated reviewer's approval and a participant would lose more than the policy allows. Names participants |
 | `verification_profile.yaml` | after cleaning | The settings for the re-audit of the cleaned copy |
 | `verification/` | after cleaning | The re-audit: a full audit folder, as above |
 

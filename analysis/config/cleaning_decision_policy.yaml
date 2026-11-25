@@ -7,6 +7,7 @@ policy:
   compatible_checklist_versions:
     - 0.2.9
     - 0.2.10
+    - 0.3.0
   compatible_audit_runner_versions:
     - 0.2.0
   purpose: >-
@@ -17,7 +18,7 @@ policy:
     pipeline. The engine never upgrades certainty, never invents mechanism,
     and never widens this envelope at run time.
   # Gate condition 8: the policy file itself is the recorded human approval for
-  # the automatic envelope. Until a named approver signs it, the decision
+  # the automatic envelope. Until a designated reviewer signs it, the decision
   # engine downgrades every auto_clean_approved verdict to
   # human_review_required.
   approval:
@@ -52,7 +53,7 @@ verdicts:
   human_review_required: >-
     At least one finding or condition falls outside the approved automatic
     envelope. A proposed plan and review packet are produced; cleaning may
-    proceed only with a recorded named human approval.
+    proceed only with a recorded approval by a designated reviewer.
   auto_clean_approved: >-
     Every modifying finding is inside the approved envelope and below the
     burden limits. The deterministic cleaning engine may run without
@@ -79,7 +80,9 @@ blocking:
 
 # Rules the engine may promote from flag to an applied deterministic action
 # without per-run human approval, provided every condition holds. Certainty
-# must be definite in the checklist; the expected_issue_reason pins the exact
+# must be definite in the checklist, but that is not sufficient: a definite
+# rule is cleaned only if it is listed here (VALUE-003 is definite and its
+# readings are never removed). The expected_issue_reason pins the exact
 # detection variant implemented by the audit runner. If any issue row for the
 # rule carries a different reason string, the rule is escalated to human
 # review (a future runner may detect variants this policy has not reviewed).

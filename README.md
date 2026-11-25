@@ -14,7 +14,7 @@ dictionary.
 
 Three parts: **the dictionary** (what can go wrong in CGM data), **the
 pipeline** (code that checks a dataset against the dictionary and, with a
-named approval, cleans a copy), and **the evidence** (tests, examples, and the
+designated reviewer's approval, cleans a copy), and **the evidence** (tests, examples, and the
 scripts behind the paper).
 
 ```text
@@ -40,7 +40,8 @@ scripts behind the paper).
                                  the dictionary as a web page, built from config/
 ```
 
-Only eight entries can change data, and only after a named approval: six
+Only eight entries can change data, and only after a designated reviewer
+approves: six
 remove records (TIME-001, VALUE-002, DUP-001, VALUE-001, VALUE-004, ID-001)
 and two standardize values (FILE-003, VALUE-003). Every other entry is
 reported, never applied.
@@ -51,6 +52,7 @@ reported, never applied.
 | Only check, never clean | `audit_cgm.R` | the same guide, step 4 (the guide numbers its own steps) |
 | Check that a rerun gives the same result | `check_idempotence.R` | the same guide, step 6 |
 | Check files before sharing them | `preflight_release_privacy.R` | the same guide, step 7 |
+| Check and clean your data in a conversation with a coding agent | `claude`, then `/cgm-start` (Claude Code); or `codex`, then ask it to start the CGM cleaning workflow | `docs/AGENT_WORKFLOW.md` |
 | Check that the code works, on synthetic data | `examples/synthetic_setup/run_all.R` and the tests in `analysis/tests/` | `examples/synthetic_setup/README.md` |
 | Read the dictionary | open `docs/error_dictionary/cgm_error_dictionary.html` | |
 | Know what a file does | | `analysis/scripts/README.md`, `analysis/R/README.md` |
@@ -87,13 +89,15 @@ To audit your own data, fill in a copy of
 `examples/synthetic_setup/analyst_intake.csv`, generate a profile with
 `analysis/scripts/generate_profile_from_intake.R`, review it, and run
 `analysis/scripts/audit_decide_clean.R` on it. The audit never modifies its
-input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
+input. `docs/RUN_ON_YOUR_DATA.md` walks through every step;
+`docs/AGENT_WORKFLOW.md` does the same with a coding agent, first asking
+whether your data may be used with an AI service at all.
 
 ## Layout
 
 | Path | What it holds |
 |---|---|
-| `analysis/config/cgm_quality_checklist.yaml` | The governed rule catalog: identifiers, signatures, parameters, actions, certainty, severity, status |
+| `analysis/config/cgm_quality_checklist.yaml` | The governed rule catalog: identifiers, signatures, parameters, actions, certainty, severity (provisional), status |
 | `analysis/config/rule_verification.yaml` | Which test verifies each rule, and what it does not show |
 | `analysis/config/rule_evidence_basis.yaml` | The external evidence behind each rule |
 | `analysis/config/evidence_registry.yaml` | The published sources the dictionary cites |
@@ -105,8 +109,14 @@ input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
 | `analysis/tool_audit/` | Synthetic test files and scripts for testing other CGM tools |
 | `docs/RUN_ON_YOUR_DATA.md` | How to run the audit and cleaning on your own data, and what each output file is |
 | `docs/error_dictionary/` | The dictionary as a web page and a JSON export, built from `analysis/config/` (do not edit by hand) |
-| `.claude/agents/`, `.codex/agents/` | The optional assistant |
+| `docs/AGENT_WORKFLOW.md` | How to audit and clean your data with a coding agent, and the same steps without one |
+| `CLAUDE.md`, `AGENTS.md` | Instructions a coding agent reads in this repository (the two files are identical) |
+| `.claude/skills/`, `.agents/skills/` | The steps of the agent workflow, for Claude Code and for Codex (identical copies) |
+| `.claude/settings.json`, `.claude/hooks/` | What Claude Code may run and read here; a guard that blocks the approval, and reads of data except through the six agent scripts |
+| `.claude/agents/`, `.codex/agents/` | The optional assistant described in the paper |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
+| `examples/agent_walkthrough/` | Synthetic data for trying the agent workflow by hand |
+| `docs/maintainers/` | A checklist for trying the agent workflow by hand in Claude Code and Codex |
 
 ## Scripts behind the paper's analyses
 

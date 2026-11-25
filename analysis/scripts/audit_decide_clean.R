@@ -39,6 +39,15 @@ while (argument_index <= length(arguments)) {
     argument_index <- argument_index + 1L
   }
 }
+# A name made only of spaces names no designated reviewer; refuse it before any
+# step runs.
+if ("--approved-by" %in% passthrough) {
+  name_index <- match("--approved-by", passthrough) + 1L
+  passthrough[[name_index]] <- trimws(passthrough[[name_index]])
+  if (!nzchar(passthrough[[name_index]])) {
+    stop("--approved-by needs a person's name; it was empty.", call. = FALSE)
+  }
+}
 if (!length(positional)) {
   stop(
     "Usage: Rscript audit_decide_clean.R DATASET_PROFILE.yaml ",
@@ -76,6 +85,16 @@ summary_out <- list(
   dataset_profile = dataset_profile_path,
   policy = policy_path
 )
+# Who approved, and whether the command was typed in a terminal. Coding
+# agents run commands without a terminal, so an approval they ran shows
+# approval_from_terminal: false (as do scripted runs such as the paper demo
+# and the tests). This is a record, not a block (docs/AGENT_WORKFLOW.md).
+if ("--approved-by" %in% passthrough) {
+  summary_out$approval <- list(
+    approved_by = passthrough[[match("--approved-by", passthrough) + 1L]],
+    approval_from_terminal = isTRUE(isatty(stdin()))
+  )
+}
 finish <- function(status_code, extra = list()) {
   summary_out <- c(summary_out, extra)
   summary_out$finished_utc <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")

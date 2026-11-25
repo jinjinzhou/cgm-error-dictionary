@@ -1,5 +1,5 @@
 # Reference detectors for dictionary entries, written from the definitions in
-# analysis/config/cgm_quality_checklist.yaml (version 0.2.10). They count; they
+# analysis/config/cgm_quality_checklist.yaml (version 0.3.0). They count; they
 # never change data. Input: a data.table with
 #   patient_id, timestamp (POSIXct or seconds), glucose (numeric, NA if missing),
 #   source_row (order in the source), and optionally system_time.

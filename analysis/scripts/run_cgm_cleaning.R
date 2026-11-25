@@ -57,6 +57,11 @@ while (argument_index <= length(arguments)) {
     argument_index <- argument_index + 1L
   }
 }
+# A name made only of spaces names no designated reviewer.
+if ("--approved-by" %in% arguments && !nzchar(trimws(approved_by))) {
+  stop("--approved-by needs a person's name; it was empty.", call. = FALSE)
+}
+approved_by <- trimws(approved_by)
 if (length(positional) < 2L) {
   stop(
     "Usage: Rscript run_cgm_cleaning.R DATASET_PROFILE.yaml AUDIT_RUN_DIR ",
@@ -189,7 +194,8 @@ if (nrow(over_limit) && !nzchar(approved_by)) {
         burden_limit, "% participant burden limit. The decision estimate did ",
         "not anticipate this; human review is required."
       ),
-      participants_over_limit = as.list(over_limit$patient_id)
+      participants_over_limit = nrow(over_limit),
+      participant_file = "participant_burden_at_stop.csv"
     ),
     file.path(output_directory, "cleaning_manifest.yaml")
   )
@@ -312,7 +318,7 @@ report_lines <- c(
   paste0("- Run: `", run_id, "`"),
   paste0("- Decision: `", decision$id, "` (verdict `", decision$verdict, "`)"),
   paste0("- Approval: ", if (nzchar(approved_by)) {
-    paste0("named human approval by ", approved_by)
+    paste0("approved by ", approved_by, ", the designated reviewer")
   } else {
     "automatic, inside the signed policy envelope"
   }),

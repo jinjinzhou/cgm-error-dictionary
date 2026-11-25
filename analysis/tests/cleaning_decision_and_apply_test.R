@@ -10,7 +10,7 @@
 #      refuses without --approved-by and completes with it.
 #   3. Unsigned policy gate: draft policy downgrades an automatic verdict.
 #   4. Stop-class blocker: a failed PROV rule -> blocked; cleaning refuses
-#      even with a named approval.
+#      even with a reviewer's approval.
 #   5. Tamper guard: an audit artifact edited after the decision -> refusal.
 #   6. Fingerprint guard: input data changed after the audit -> refusal.
 
@@ -239,7 +239,7 @@ stopifnot(all(
 ))
 cat("  passed\n")
 
-cat("Test 2: burden gate requires and records a named human approval\n")
+cat("Test 2: burden gate requires and records a designated reviewer's approval (not a blank name)\n")
 dense <- make_dataset(file.path(test_root, "dense"), dense_errors = TRUE)
 dense_pipeline <- run_script(
   "audit_decide_clean.R",
@@ -253,11 +253,51 @@ burden_reasons <- vapply(
   dense_decision$human_review_items, `[[`, character(1), "rule_id"
 )
 stopifnot("BURDEN" %in% burden_reasons)
+# The review packet names no participant. A strict participant limit, on a
+# copy of the audit run, makes the per-participant burden item appear; its
+# estimates must be only in cleaning_decision_participant_burden.csv.
+strict_policy <- yaml::read_yaml(signed_policy_path)
+strict_policy$burden_limits$max_participant_excluded_record_pct <- 1
+strict_policy_path <- file.path(test_root, "strict_participant_policy.yaml")
+yaml::write_yaml(strict_policy, strict_policy_path)
+strict_run <- file.path(test_root, "strict_run")
+dir.create(strict_run)
+invisible(file.copy(list.files(dense_run, full.names = TRUE), strict_run, recursive = TRUE))
+invisible(run_script("decide_cleaning_action.R", c(strict_run, strict_policy_path)))
+strict_decision <- yaml::read_yaml(file.path(strict_run, "cleaning_decision.yaml"))
+participant_item <- Filter(
+  function(item) identical(item$rule_id, "BURDEN") &&
+    grepl("participant", item$reason),
+  strict_decision$human_review_items
+)
+stopifnot(length(participant_item) == 1L)
+packet_text <- c(
+  readLines(file.path(strict_run, "cleaning_decision.md")),
+  readLines(file.path(strict_run, "cleaning_decision.yaml"))
+)
+stopifnot(!any(grepl("TST00[0-9]", packet_text)))
+stopifnot(any(grepl("cleaning_decision_participant_burden.csv", packet_text, fixed = TRUE)))
+burden_csv <- fread(file.path(strict_run, "cleaning_decision_participant_burden.csv"))
+stopifnot(any(grepl("^TST00[0-9]$", burden_csv$patient_id)))
 refused <- run_script(
   "run_cgm_cleaning.R",
   c(dense$profile_path, dense_run, "--policy", signed_policy_path)
 )
 stopifnot(!identical(status_of(refused), 0L))
+# A name made only of spaces is refused by both commands, and nothing is cleaned.
+blank_clean <- run_script(
+  "run_cgm_cleaning.R",
+  c(dense$profile_path, dense_run, "--policy", signed_policy_path, "--approved-by", "   ")
+)
+stopifnot(!identical(status_of(blank_clean), 0L))
+stopifnot(any(grepl("needs a person's name", blank_clean)))
+blank_pipeline <- run_script(
+  "audit_decide_clean.R",
+  c(dense$profile_path, "--policy", signed_policy_path, "--approved-by", " ")
+)
+stopifnot(!identical(status_of(blank_pipeline), 0L))
+stopifnot(any(grepl("needs a person's name", blank_pipeline)))
+stopifnot(!file.exists(file.path(dense$directory, "results", "latest_cleaning_run.yaml")))
 approved <- run_script(
   "run_cgm_cleaning.R",
   c(dense$profile_path, dense_run, "--policy", signed_policy_path,
@@ -292,7 +332,7 @@ stopifnot(
 )
 cat("  passed\n")
 
-cat("Test 4: a failed stop-class rule blocks even a named approval\n")
+cat("Test 4: a failed stop-class rule blocks even a reviewer's approval\n")
 blocked_run <- file.path(test_root, "blocked-audit")
 stopifnot(dir.create(blocked_run, recursive = TRUE))
 stopifnot(all(file.copy(

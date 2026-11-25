@@ -359,7 +359,15 @@ evaluate_cleaning_decision <- function(audit, policy, checklist) {
         ),
         nrow(over), burden$max_participant_excluded_record_pct
       ), details = sprintf(
-        "%s: %.1f%%", over$patient_id, over$estimated_excluded_pct
+        # Identifiers stay out of the review packet, which people read, quote
+        # and share; the per-participant estimates are in a separate file.
+        paste0(
+          "%d participant(s) over the limit; their estimated shares are in ",
+          "cleaning_decision_participant_burden.csv (column ",
+          "estimated_excluded_pct), which names participants and stays in ",
+          "protected storage."
+        ),
+        nrow(over)
       ))
     }
   }
@@ -379,7 +387,7 @@ evaluate_cleaning_decision <- function(audit, policy, checklist) {
   } else if (approval_downgrade) {
     add_human("POLICY", paste0(
       "The decision policy (version ", policy$policy$version, ") has not been ",
-      "signed by a named approver. Set approval.status: approved with ",
+      "signed by a designated reviewer. Set approval.status: approved with ",
       "approved_by and approved_utc after reviewing it; until then every ",
       "automatic verdict downgrades to human review."
     ))
@@ -455,7 +463,7 @@ format_decision_markdown <- function(decision_bundle) {
     decision$verdict,
     blocked = "The pipeline is blocked. Resolve the blockers below before any cleaning decision is possible.",
     human_review_required = paste0(
-      "Automatic cleaning is NOT approved. A named human must review the items ",
+      "Automatic cleaning is NOT approved. A designated reviewer must review the items ",
       "below. To proceed after review, rerun the cleaning step with an explicit ",
       "--approved-by name; the approval is recorded in the cleaning manifest."
     ),

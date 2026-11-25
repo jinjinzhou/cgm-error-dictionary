@@ -12,6 +12,7 @@ Function libraries. Nothing here runs on its own: programs in
 | `cgm_cleaning_apply.R` | step 5 | The cleaning engine |
 | `cgm_clinical_metrics.R` | `cgm_workflow.R` | Time in range, GMI, and the other metric definitions |
 | `project_paths.R` | step 1 | Portable paths in generated files |
+| `agent_view.R` | the agent workflow scripts | Reads `agent_access.yaml`, stops unless `ai_use` is allowed, and shortens counts below `min_cell` |
 | `privacy_release_preflight.R` | release check | The privacy scan |
 | `reference_detectors.R` | paper scripts, tests | Counting detectors for the 14 record-level entries; the logic behind the public-dataset counts |
 | `cgm_sequence_rules.R`, `cgm_shift_and_missingness_rules.R` | both audit engines | Sequence rules, DUP-004 and COMPLETE-003 in the audit; detection only, routed to review |
