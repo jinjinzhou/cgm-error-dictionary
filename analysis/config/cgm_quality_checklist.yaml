@@ -117,8 +117,8 @@ rules:
     required_fields: []
     detection: Parse failure, premature end-of-file, invalid Parquet footer, or invalid JSON structure.
     parameters: {}
-    default_action: quarantine_file
-    modifies: inclusion_status
+    default_action: stop_pipeline
+    modifies: none
     clinical_risk:
       - silent participant or time-period loss
       - biased coverage
@@ -142,8 +142,8 @@ rules:
     detection: Required field absent, renamed without mapping, retyped, or nested at an unexpected path.
     parameters:
       allow_explicit_column_mapping: true
-    default_action: quarantine_file
-    modifies: inclusion_status
+    default_action: stop_pipeline
+    modifies: none
     clinical_risk:
       - wrong grain
       - invalid joins

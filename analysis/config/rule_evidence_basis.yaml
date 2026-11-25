@@ -3,7 +3,7 @@ rule_evidence_basis:
   version: 0.2.0
   checklist_id: cgm-data-quality-checklist
   checklist_version: 0.2.10
-  evidence_registry_version: 1.0.0
+  evidence_registry_version: 1.1.0
   last_reviewed: 2026-08-04
   evidence_basis_levels:
     direct_external: A device, clinical, privacy, or methodological source directly documents the phenomenon or requirement.
@@ -54,7 +54,7 @@ entries:
 
   - rule_id: ID-002
     evidence_basis: direct_external
-    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2022, DQ-KAHN-2016]
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2021, DQ-KAHN-2016]
     parameter_status: context_dependent
     rationale: Parallel or overlapping CGM streams can duplicate exposure time or combine incompatible trajectories, and available lineage may be carried by device, transmitter, sensor, observation, or upload identifiers.
     claim_boundary: Any one lineage identifier may be missing, reused, or insufficient by itself; the proposed 15-minute overlap allowance has not been clinically or device-specifically validated here, and no automatic stream-selection rule is authorized.
@@ -68,14 +68,14 @@ entries:
 
   - rule_id: TIME-002
     evidence_basis: direct_external
-    external_source_ids: [DEVICE-DEXCOM-TIME-V3, INTEROP-OPENMHEALTH, CGM-GVC-CALC-2026]
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, INTEROP-OPENMHEALTH, CGM-GVC-CALC-2026, DEVICE-MEDTRONIC-CARELINK-CSV]
     parameter_status: context_dependent
     rationale: Device display and system clocks have distinct semantics, and source-order comparisons can expose contradictory transformations.
     claim_boundary: A one-hour discrepancy on a daylight-saving calendar date is an association and does not identify the exact mechanism or authorize repair.
 
   - rule_id: TIME-003
     evidence_basis: framework_plus_project
-    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-WEARABLE-2022]
+    external_source_ids: [DEVICE-DEXCOM-TIME-V3, DQ-WEARABLE-2021]
     parameter_status: structural
     rationale: Reverse timestamps in immutable acquisition order can invalidate temporal sequencing and interval calculations.
     claim_boundary: A reverse timestamp does not by itself reveal which clock or transformation is incorrect.
@@ -103,7 +103,7 @@ entries:
 
   - rule_id: DUP-004
     evidence_basis: framework_plus_project
-    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2022]
+    external_source_ids: [CGM-WILLIAMSON-2025, DQ-WEARABLE-2021]
     parameter_status: project_prespecified
     rationale: An exact glucose sequence in two distinct regular-cadence windows can screen for duplicated ingestion or a clock transformation, while overlap and flatline recurrence require separate handling.
     claim_boundary: The controlled synthetic benchmark verifies recovery of injected exact signatures and describes recurrence in five constructed families only. It does not establish fuzzy matching, mechanism-level precision, prevalence in real data, physiological validity, or a cleaning action.
@@ -138,7 +138,7 @@ entries:
 
   - rule_id: VALUE-005
     evidence_basis: project_specific
-    external_source_ids: [DEVICE-DEXCOM-EGV-V3, SIGNAL-INTERSTITIAL-LAG-2003, SIGNAL-PRESSURE-2017]
+    external_source_ids: [DEVICE-DEXCOM-EGV-V3, SIGNAL-INTERSTITIAL-LAG-2003, SIGNAL-PRESSURE-2014]
     parameter_status: project_prespecified
     rationale: Readings close in time and close in value to the device cap can support a bounded plausibility screen for isolated censored boundary codes; genuine readings near the cap usually have neighbors close to it.
     claim_boundary: The 15-minute window and 60 mg/dL cap distance are project-prespecified starting values, not physiological truth. Exclusion remains sensitivity-only.
@@ -166,35 +166,35 @@ entries:
 
   - rule_id: SIGNAL-002
     evidence_basis: framework_external
-    external_source_ids: [SIGNAL-PRESSURE-2017, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013]
+    external_source_ids: [SIGNAL-PRESSURE-2014, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013]
     parameter_status: context_dependent
     rationale: Frozen or unusually flat sequences may reflect sensor behavior but require device and contextual interpretation.
     claim_boundary: No validated flat-line duration or variability threshold is implemented, and stable true glucose can also appear flat.
 
   - rule_id: SIGNAL-003
     evidence_basis: framework_external
-    external_source_ids: [SIGNAL-PRESSURE-2017, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
+    external_source_ids: [SIGNAL-PRESSURE-2014, SIGNAL-COMPRESSION-2022, DEVICE-FDA-G4-USER-2013, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
     parameter_status: context_dependent
     rationale: Compression, warm-up, and calibration states are documented sources of sensor-specific anomalies.
     claim_boundary: Trajectory pattern alone cannot distinguish these mechanisms or establish the correct glucose value.
 
   - rule_id: COMPLETE-001
     evidence_basis: direct_external
-    external_source_ids: [CGM-MISSING-METRICS-2025, MISSING-WEARABLE-2024, MISSING-DURATION-2026, CGM-WILLIAMSON-2025, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-GVC-CALC-2026]
+    external_source_ids: [CGM-MISSING-METRICS-2025, MISSING-WEARABLE-2024, MISSING-DURATION-2026, CGM-WILLIAMSON-2025, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CGM-QOCGM-2025, CGM-GVC-CALC-2026, CGM-DATA-LOSS-DECISION-2024]
     parameter_status: context_dependent
     rationale: Unexpected intervals and gaps alter the support of record-weighted and duration-oriented estimands.
     claim_boundary: A gap count does not identify why data are missing or recover glucose during the gap.
 
   - rule_id: COMPLETE-002
     evidence_basis: direct_external
-    external_source_ids: [CLIN-ADA-2026, CLIN-TRIALS-2023, MISSING-DURATION-2026, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024]
+    external_source_ids: [CLIN-ADA-2026, CLIN-TRIALS-2023, MISSING-DURATION-2026, CGM-GLU-2020, CGM-IGLU-2021, CGM-AGATA-2023, CLIN-CGM-RESEARCH-BEST-PRACTICES-2024, MISSING-TWO-WEEK-PATTERNS-2023, CGM-DATA-LOSS-DECISION-2024]
     parameter_status: context_dependent
     rationale: Insufficient wear duration or coverage can make clinical summaries unstable or unrepresentative.
     claim_boundary: Ten-to-fourteen days and 70-percent active time are clinical assessment benchmarks, not universal guarantees for every research estimand.
 
   - rule_id: COMPLETE-003
     evidence_basis: framework_plus_project
-    external_source_ids: [MISSING-WEARABLE-2024, CGM-MISSING-METRICS-2025, CGM-MISSING-IMPUTATION-2026]
+    external_source_ids: [MISSING-WEARABLE-2024, CGM-MISSING-METRICS-2025, CGM-MISSING-IMPUTATION-2026, MISSING-COVERAGE-BIAS-2026, MISSING-MCAR-COMMENT-2026]
     parameter_status: project_prespecified
     rationale: Missingness may depend on preceding glucose state, device behavior, time, or participant behavior and should be profiled rather than assumed random.
     claim_boundary: Observed transition associations are descriptive, do not establish causality, and do not reveal glucose inside missing intervals.
@@ -257,7 +257,7 @@ entries:
 
   - rule_id: PRIVACY-001
     evidence_basis: framework_plus_project
-    external_source_ids: [PRIV-HHS-DEIDENTIFICATION-2025]
+    external_source_ids: [PRIV-HHS-DEIDENTIFICATION-2012]
     parameter_status: context_dependent
     rationale: Participant codes, detailed dates, device identifiers, and other linkable fields require release-specific privacy review and an approved de-identification pathway; deterministic manifest, declaration, approval-state, file-type, checksum, and bounded-content checks can make that gate reproducible and fail closed.
     claim_boundary: The implemented preflight is a governance screen, not a legal determination; HIPAA applicability and an Expert Determination or Safe Harbor decision require the responsible institution and qualified privacy experts, and a passed scan does not authorize publication.

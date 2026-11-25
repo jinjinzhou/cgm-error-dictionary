@@ -31,7 +31,12 @@
           "properties": {
             "identity": {"type": "string", "minLength": 1},
             "provenance": {"type": "string", "minLength": 1},
-            "communication": {"type": "string", "minLength": 1}
+            "communication": {"type": "string", "minLength": 1},
+            "source_ids": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1}
+            }
           }
         },
         "claim_boundary": {"type": "string", "minLength": 1}

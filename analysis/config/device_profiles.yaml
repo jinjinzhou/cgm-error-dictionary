@@ -12,6 +12,10 @@ device_profile_registry:
     identity: HL7 FHIR Device R5 concepts informed manufacturer, model, version, and source identifiers.
     provenance: IEEE 1752.1 concepts informed source and acquisition metadata.
     communication: ISO/IEEE 11073-10425:2024 is acknowledged as the CGM device-communication standard.
+    source_ids:
+      - INTEROP-FHIR-DEVICE-R5
+      - INTEROP-IEEE-1752-1-2021
+      - INTEROP-ISO-IEEE-11073-10425-2024
   claim_boundary: >-
     Field selection is informed by these standards but is not a claim of FHIR,
     IEEE 1752.1, or ISO/IEEE 11073-10425 conformance. A profile authorizes only
@@ -142,6 +146,7 @@ profiles:
       - DEVICE-FDA-G6
       - DEVICE-DEXCOM-TIME-V3
       - DEVICE-DEXCOM-EGV-V3
+      - COHORT-AIREADI-PROTOCOL-2025
     device_dependent_rule_policy: execute_listed
     enabled_rule_ids:
       - VALUE-003
