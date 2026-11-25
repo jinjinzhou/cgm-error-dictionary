@@ -6,6 +6,7 @@ Sources (governed, read via R because PyYAML is not assumed):
   analysis/config/rule_verification.yaml       per-rule verification status
   analysis/config/rule_evidence_basis.yaml     per-rule evidence basis + source ids
   analysis/config/evidence_registry.yaml       source id -> title, url
+  analysis/config/cleaning_decision_policy.yaml which entries the cleaning step applies
 
 Authored layer: analysis/scripts/error_dictionary_entries.py
 
@@ -33,6 +34,7 @@ YAMLS = {
     "verification": "analysis/config/rule_verification.yaml",
     "basis": "analysis/config/rule_evidence_basis.yaml",
     "registry": "analysis/config/evidence_registry.yaml",
+    "policy": "analysis/config/cleaning_decision_policy.yaml",
 }
 
 
@@ -98,12 +100,36 @@ ACTION_LABEL = {
 }
 
 
+def who_acts(r, policy):
+    """Who carries out the entry's action, from the cleaning decision policy."""
+    rid = r["id"]
+    blocking = policy.get("blocking") or {}
+    stop = set(aslist(blocking.get("stop_rule_ids"))) | set(aslist(blocking.get("intake_rule_ids")))
+    if r["implementation_status"] != "implemented":
+        return "Not run by the audit yet."
+    if rid in stop:
+        return "The pipeline stops until a person fixes the input or the run; no data are changed."
+    if rid in (policy.get("auto_clean_rules") or {}):
+        return ("The cleaning step applies it, within the policy's limits, "
+                "after a designated reviewer approves the plan.")
+    if rid in (policy.get("standardize_rules") or {}):
+        text = ("The cleaning step standardizes the values in the cleaned copy and keeps the original, "
+                "after a designated reviewer approves the plan.")
+        if r["default_action"] == "sensitivity_analysis":
+            text += (" The analyst decides how to treat them in the analysis, "
+                     "for example in a sensitivity analysis.")
+        return text
+    return ("Flagged for a person: they review what is flagged and decide what, if anything, to do. "
+            "The cleaning step changes nothing for this entry.")
+
+
 def build(data):
     rules = data["checklist"]["rules"]
     meta = data["checklist"]["checklist"]
     verif = {v["rule_id"]: v for v in data["verification"]["entries"]}
     basis = {b["rule_id"]: b for b in data["basis"]["entries"]}
     sources = {s["id"]: s for s in data["registry"]["sources"]}
+    policy = data["policy"]
 
     by_domain = OrderedDict((d[0], []) for d in DOMAINS)
     for r in rules:
@@ -135,7 +161,7 @@ def build(data):
         body.append(f'<section class="domain" id="d-{key}"><header class="domain-head">'
                     f'<h2>{e(name)}</h2><p>{e(intro)}</p></header>')
         for r in body_rules(by_domain[key]):
-            body.append(render_rule(r, verif, basis, sources))
+            body.append(render_rule(r, verif, basis, sources, policy))
         body.append("</section>")
 
     dom_name = {d[0]: d[1] for d in DOMAINS}
@@ -166,7 +192,7 @@ def body_rules(rs):
     return rs
 
 
-def render_rule(r, verif, basis, sources):
+def render_rule(r, verif, basis, sources, policy):
     rid = r["id"]
     a = ENTRIES.get(rid, {})
     v = verif.get(rid, {"verification_status": "not_verified"})
@@ -195,8 +221,9 @@ def render_rule(r, verif, basis, sources):
                  f'<div><dt>Scope</dt><dd>{e(r["scope"].replace("_", " "))}</dd></div>'
                  f'<div><dt>Needs</dt><dd><code>{e(req)}</code></dd></div>'
                  f'<div><dt>Default action</dt><dd>{e(ACTION_LABEL.get(r["default_action"], r["default_action"]))}</dd></div>'
+                 f'<div><dt>Who acts</dt><dd>{e(who_acts(r, policy))}</dd></div>'
                  f'<div><dt>Modifies</dt><dd>{e(str(r["modifies"]).replace("_", " "))}</dd></div>'
-                 f'<div><dt>Automation</dt><dd>{e(r["automation"])}</dd></div>'
+                 f'<div><dt>Detection</dt><dd>{e(r["automation"])}</dd></div>'
                  '</dl>')
 
     # signature
@@ -448,7 +475,7 @@ body.hide-code .detector {{ display: none; }}
     <div>
       <h2>How to read an entry</h2>
       <p>The headword line carries the rule's identifier, severity, and certainty. Certainty says how sure the detection is that the condition is present, not whether a reading is wrong; the action is set per entry. <b>Definite</b> means a deterministic check finds the condition (a Low or High code is definite and is kept). <b>Probable</b> means a strong signature that still needs context. <b>Possible</b> means it may be physiology; retain or review. Severity (critical, high, medium) is a provisional grade assigned by the project team from each entry's clinical risks; it has no validated criteria and does not determine the action.</p>
-      <p>Detection and action are separate on purpose. The default action is what the framework does when a rule fires; a probable or possible finding is never deleted automatically.</p>
+      <p>Detection and action are separate on purpose. <b>Detection</b> says whether the check runs automatically (<b>full</b>) or only when its prerequisites are declared (<b>conditional</b>); it says nothing about what happens to the data. The <b>default action</b> is what the catalog recommends for a finding. <b>Who acts</b> says who carries it out: only the entries the cleaning policy lists are applied by the cleaning step, and only after a designated reviewer approves the plan; every other finding is flagged for a person to review and decide, and a probable or possible finding is never deleted automatically.</p>
     </div>
     <div>
       <h2>Evidence tiers</h2>
