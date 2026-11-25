@@ -38,6 +38,17 @@ is_absolute_path <- function(path) {
 # to midnight and fabricating massive duplicate/conflict findings. Here each
 # element keeps the first format that parses it, unparseable elements stay
 # NA (a TIME-001 finding), and mixed-format sources parse correctly.
+#
+# Zone handling:
+#   - A trailing "Z" or an explicit UTC offset ("+00:00", "-07:00", "+0530")
+#     identifies the instant on its own, so it is honoured regardless of the
+#     declared dataset timezone. The declared timezone applies only to wall
+#     times that carry no zone designator.
+#   - A wall time that does not exist in the declared timezone (a
+#     daylight-saving spring-forward gap, such as 02:30 on the change date)
+#     stays NA. Some platforms silently shift such a time by one hour, which
+#     can fabricate a duplicate of the real reading an hour earlier; the
+#     round-trip check below makes the behaviour identical on every platform.
 parse_cgm_timestamps <- function(values, timezone) {
   if (inherits(values, "POSIXct")) return(as.POSIXct(values))
   if (inherits(values, "Date")) return(as.POSIXct(values, tz = timezone))
@@ -53,29 +64,117 @@ parse_cgm_timestamps <- function(values, timezone) {
   # genuinely invalid instant and stays NA.
   date_part <- "\\d{4}-\\d{1,2}-\\d{1,2}"
   time_part <- "\\d{1,2}:\\d{1,2}:\\d{1,2}(\\.\\d+)?"
+  offset_part <- "[+-]\\d{2}:?\\d{2}"
   timestamp_formats <- list(
-    list(format = "%Y-%m-%d %H:%M:%OS",
-         pattern = paste0("^", date_part, " ", time_part, "$")),
-    list(format = "%Y-%m-%dT%H:%M:%OS",
-         pattern = paste0("^", date_part, "T", time_part, "$")),
-    list(format = "%Y-%m-%dT%H:%M:%OSZ",
-         pattern = paste0("^", date_part, "T", time_part, "Z$")),
-    list(format = "%Y-%m-%d",
-         pattern = paste0("^", date_part, "$"))
+    list(pattern = paste0("^", date_part, "[T ]", time_part, offset_part, "$"),
+         zone = "offset"),
+    list(pattern = paste0("^", date_part, "[T ]", time_part, "Z$"),
+         zone = "utc"),
+    list(pattern = paste0("^", date_part, "[T ]", time_part, "$"),
+         zone = "declared"),
+    list(pattern = paste0("^", date_part, "$"),
+         zone = "declared")
   )
   for (entry in timestamp_formats) {
     if (!any(remaining)) break
-    candidate <- remaining & grepl(entry$pattern, text)
+    candidate <- remaining & grepl(entry$pattern, text, perl = TRUE)
     if (!any(candidate)) next
-    attempt <- suppressWarnings(as.POSIXct(
-      text[candidate],
-      tz = timezone,
-      format = entry$format
-    ))
-    parsed[candidate] <- attempt
+    candidate_text <- text[candidate]
+    offset_seconds <- rep(0, length(candidate_text))
+    if (identical(entry$zone, "offset")) {
+      offset_text <- regmatches(
+        candidate_text, regexpr(paste0(offset_part, "$"), candidate_text)
+      )
+      offset_digits <- gsub(":", "", offset_text)
+      offset_hours <- as.integer(substr(offset_digits, 2, 3))
+      offset_minutes <- as.integer(substr(offset_digits, 4, 5))
+      offset_sign <- ifelse(substr(offset_digits, 1, 1) == "-", -1, 1)
+      offset_seconds <- offset_sign * (offset_hours * 3600 + offset_minutes * 60)
+      offset_seconds[offset_hours > 14 | offset_minutes > 59] <- NA_real_
+      candidate_text <- sub(paste0(offset_part, "$"), "", candidate_text)
+    } else if (identical(entry$zone, "utc")) {
+      candidate_text <- substr(candidate_text, 1, nchar(candidate_text) - 1L)
+    }
+    wall_timezone <- if (identical(entry$zone, "declared")) timezone else "UTC"
+    wall_text <- candidate_text
+    attempt <- as.POSIXct(rep(NA_real_, length(wall_text)),
+                          origin = "1970-01-01", tz = wall_timezone)
+    has_t <- grepl("T", wall_text, fixed = TRUE)
+    has_space <- !has_t & grepl(" ", wall_text, fixed = TRUE)
+    date_only <- !has_t & !has_space
+    for (shape in list(
+      list(rows = has_t, format = "%Y-%m-%dT%H:%M:%OS"),
+      list(rows = has_space, format = "%Y-%m-%d %H:%M:%OS"),
+      list(rows = date_only, format = "%Y-%m-%d")
+    )) {
+      if (any(shape$rows)) {
+        attempt[shape$rows] <- suppressWarnings(as.POSIXct(
+          wall_text[shape$rows],
+          tz = wall_timezone,
+          format = shape$format
+        ))
+      }
+    }
+    # UTC has no daylight-saving gaps, so the round-trip check is only needed
+    # for wall times read in a declared non-UTC timezone.
+    if (!identical(wall_timezone, "UTC")) {
+      attempt[!timestamp_wall_clock_matches(wall_text, attempt, wall_timezone)] <- NA
+    }
+    parsed[candidate] <- attempt - offset_seconds
     remaining[candidate] <- FALSE
   }
   parsed
+}
+
+# TRUE where the parsed instant, shown in `timezone`, has exactly the
+# calendar date and wall-clock fields written in the text. FALSE for times
+# that do not exist in that timezone (spring-forward gaps) or that a platform
+# normalised into a different date or hour.
+timestamp_wall_clock_matches <- function(wall_text, parsed, timezone) {
+  matches <- rep(FALSE, length(wall_text))
+  # Fast path for zero-padded text, the usual export form: compare the text
+  # with the parsed instant formatted back in the same timezone.
+  padded_time <- grepl("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}", wall_text,
+                       perl = TRUE)
+  padded_date <- grepl("^\\d{4}-\\d{2}-\\d{2}$", wall_text, perl = TRUE)
+  if (any(padded_time)) {
+    matches[padded_time] <- !is.na(parsed[padded_time]) &
+      format(parsed[padded_time], "%Y-%m-%d %H:%M:%S", tz = timezone) ==
+        chartr("T", " ", substr(wall_text[padded_time], 1, 19))
+  }
+  if (any(padded_date)) {
+    matches[padded_date] <- !is.na(parsed[padded_date]) &
+      format(parsed[padded_date], "%Y-%m-%d %H:%M:%S", tz = timezone) ==
+        paste(wall_text[padded_date], "00:00:00")
+  }
+  other <- !(padded_time | padded_date)
+  if (any(other)) {
+    matches[other] <- timestamp_wall_clock_fields_match(
+      wall_text[other], parsed[other], timezone
+    )
+  }
+  matches[is.na(matches)] <- FALSE
+  matches
+}
+
+# Field-by-field comparison for text that is not zero-padded (for example
+# "2026-3-8 2:30:00").
+timestamp_wall_clock_fields_match <- function(wall_text, parsed, timezone) {
+  fields <- regmatches(wall_text, gregexpr("\\d+(\\.\\d+)?", wall_text))
+  expected <- t(vapply(fields, function(parts) {
+    numbers <- as.numeric(parts)
+    c(numbers, rep(0, 6 - length(numbers)))[1:6]
+  }, numeric(6)))
+  local <- as.POSIXlt(parsed, tz = timezone)
+  matches <- !is.na(parsed) &
+    local$year + 1900 == expected[, 1] &
+    local$mon + 1 == expected[, 2] &
+    local$mday == expected[, 3] &
+    local$hour == expected[, 4] &
+    local$min == expected[, 5] &
+    floor(local$sec) == floor(expected[, 6])
+  matches[is.na(matches)] <- FALSE
+  matches
 }
 
 # Canonicalize a path even when its final directory does not exist yet. This
