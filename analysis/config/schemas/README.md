@@ -1,9 +1,10 @@
 # Configuration schemas
 
-These JSON Schema Draft 2020-12 files make seven different YAML artifacts
+These JSON Schema Draft 2020-12 files make five YAML artifacts
 machine-checkable:
 
-- `dataset_profile.schema.json` checks the short file completed by an analyst.
+- `dataset_profile.schema.json` checks the dataset profile generated from the
+  analyst intake (and the hand-written example).
 - `device_profiles.schema.json` checks the governed source-specific device registry.
 - `clinical_metrics.schema.json` checks the governed metric, estimand, target,
   and project-change-threshold registry.
@@ -13,8 +14,9 @@ machine-checkable:
   Implementation Guide.
 
 The separation is intentional. An analyst maps three required source columns,
-declares time and glucose semantics, selects one governed device profile and
-one named quality profile, and chooses an output location. The analyst does not
+declares time and glucose semantics, selects one governed device profile (the
+quality profile defaults to `conservative_cgm_v1`), and chooses an output
+location. The analyst does not
 copy or edit the 34 scientific rules, device-specific thresholds, clinical
 metric formulas, or population-specific targets. Selecting
 `unverified` is allowed and causes device-dependent rules to be reported as not
@@ -34,7 +36,8 @@ silently keep one value. JSON Schema alone cannot detect a key that was
 overwritten before schema validation.
 
 Editors that support the YAML Language Server can read the `$schema` comment
-at the top of the analyst-facing dataset profile and show errors while the user
+at the top of `dataset_profile.example.yaml` (generated profiles do not carry
+it) and show errors while the user
 types. The governed checklist schema is declared separately in
 `analysis_config.yaml` so adding an editor comment does not change the frozen
 catalog checksum. A release maintainer can perform standards-based validation

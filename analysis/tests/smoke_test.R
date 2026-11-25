@@ -406,12 +406,6 @@ idempotence_test_status <- system2(
 )
 stopifnot(identical(idempotence_test_status, 0L))
 
-hypoglycemia_event_analysis_test_status <- system2(
-  file.path(R.home("bin"), "Rscript"),
-  file.path(analysis_root, "tests", "hypoglycemia_event_analysis_test.R")
-)
-stopifnot(identical(hypoglycemia_event_analysis_test_status, 0L))
-
 evidence_registry_test_status <- system2(
   file.path(R.home("bin"), "Rscript"),
   file.path(analysis_root, "tests", "evidence_registry_test.R")

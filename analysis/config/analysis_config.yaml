@@ -245,6 +245,7 @@ benchmark:
 outputs:
   patient_impact_dir: ../results/patient_impact
   injection_benchmark_dir: ../results/injection_benchmark
+  aireadi_priority_sensitivity_dir: ../results/aireadi_priority_sensitivities
   configuration_validation_dir: ../results/configuration_validation
   checklist_csv: ../results/cgm_quality_checklist.csv
   rule_implementation_matrix_csv: ../results/rule_implementation_matrix.csv

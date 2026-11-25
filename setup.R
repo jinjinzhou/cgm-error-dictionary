@@ -10,9 +10,10 @@
 #   Rscript setup.R              verify and install what is missing
 #   Rscript setup.R --check-only verify only; exit 1 if anything is missing
 
+# ggplot2 draws the paper's Figure S2.
 required_packages <- c(
   "arrow", "data.table", "digest", "dplyr", "tidyr", "rlang",
-  "yaml", "jsonlite", "tzdb"
+  "yaml", "jsonlite", "tzdb", "ggplot2"
 )
 
 arguments <- commandArgs(trailingOnly = TRUE)

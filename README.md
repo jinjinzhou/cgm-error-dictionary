@@ -3,12 +3,63 @@
 A catalog of the ways real-world continuous glucose monitoring (CGM) data go
 wrong, with a reference implementation that detects them. Each of the 34
 entries gives a plain definition, a detection signature with its parameters, a
-default action, a reference detector, a small worked example, and the published
-sources behind it. Pick up one entry and drop it into your own pipeline, or run
-the whole audit on a Parquet file.
+default action, a reference detector, and the published sources behind it;
+12 entries also have a small worked example. Pick up one entry and drop it
+into your own pipeline, or run the whole audit on a Parquet file.
 
 Open `docs/error_dictionary/cgm_error_dictionary.html` in a browser to read the
 dictionary.
+
+## How the repository fits together
+
+Three parts: **the dictionary** (what can go wrong in CGM data), **the
+pipeline** (code that checks a dataset against the dictionary and, with a
+named approval, cleans a copy), and **the evidence** (tests, examples, and the
+scripts behind the paper).
+
+```text
+ analysis/config/          the rules: the dictionary (cgm_quality_checklist.yaml),
+   (YAML)                   the cleaning policy, device profiles, settings
+        │ read by
+        ▼
+ analysis/scripts/         programs you run ──uses──► analysis/R/  (function libraries)
+        │
+        │  INTAKE    generate_profile_from_intake.R   intake answers -> dataset profile
+        │  AUDIT     audit_cgm.R                      reports on all 34 entries, checking those
+        │                                             it can; never changes data
+        │  DECIDE    decide_cleaning_action.R         what may be cleaned; writes the review packet
+        │  APPROVE   a person adds --approved-by "Name"
+        │  CLEAN     run_cgm_cleaning.R               a cleaned copy and a log of changed records
+        │  RE-AUDIT  audit_cgm.R on the cleaned copy
+        │  audit_decide_clean.R runs AUDIT to RE-AUDIT, stopping where a person must decide
+        ▼
+ your project folder,      results/: reports, review packet, cleaned copy
+   outside the repository   (your data is never changed)
+
+ analysis/tests/ and examples/   prove the above agree; docs/error_dictionary/ is
+                                 the dictionary as a web page, built from config/
+```
+
+Only eight entries can change data, and only after a named approval: six
+remove records (TIME-001, VALUE-002, DUP-001, VALUE-001, VALUE-004, ID-001)
+and two standardize values (FILE-003, VALUE-003). Every other entry is
+reported, never applied.
+
+| You want to | Run | Read first |
+|---|---|---|
+| Check and clean your own data | `generate_profile_from_intake.R`, then `audit_decide_clean.R` | `docs/RUN_ON_YOUR_DATA.md` |
+| Only check, never clean | `audit_cgm.R` | the same guide, step 4 (the guide numbers its own steps) |
+| Check that a rerun gives the same result | `check_idempotence.R` | the same guide, step 6 |
+| Check files before sharing them | `preflight_release_privacy.R` | the same guide, step 7 |
+| Check that the code works, on synthetic data | `examples/synthetic_setup/run_all.R` and the tests in `analysis/tests/` | `examples/synthetic_setup/README.md` |
+| Read the dictionary | open `docs/error_dictionary/cgm_error_dictionary.html` | |
+| Know what a file does | | `analysis/scripts/README.md`, `analysis/R/README.md` |
+
+Files are named by what they do, not by step, and follow a common layout for
+R projects: functions in `R/`, programs in `scripts/`, settings in `config/`,
+tests in `tests/`.
+`examples/synthetic_setup/02_generate_profile_from_intake.R` only runs
+`analysis/scripts/generate_profile_from_intake.R` on the example's intake.
 
 ## No data in this repository
 
@@ -20,7 +71,7 @@ synthetic example.
 
 ## Quick start
 
-Tested with R 4.6.
+Tested with R 4.5 and 4.6.
 
 ```bash
 Rscript setup.R
@@ -36,7 +87,7 @@ To audit your own data, fill in a copy of
 `examples/synthetic_setup/analyst_intake.csv`, generate a profile with
 `analysis/scripts/generate_profile_from_intake.R`, review it, and run
 `analysis/scripts/audit_decide_clean.R` on it. The audit never modifies its
-input.
+input. `docs/RUN_ON_YOUR_DATA.md` walks through every step.
 
 ## Layout
 
@@ -48,10 +99,58 @@ input.
 | `analysis/config/evidence_registry.yaml` | The published sources the dictionary cites |
 | `analysis/scripts/error_dictionary_entries.py` | Plain definitions, reference detectors, examples, and model-training notes |
 | `analysis/scripts/render_error_dictionary.py` | Builds the HTML dictionary and its JSON export |
-| `analysis/R/` | The audit, cleaning-decision, and cleaning engine |
+| `analysis/scripts/` | All command-line programs, grouped by purpose in its README; the main program is `audit_decide_clean.R` |
+| `analysis/R/` | The audit, cleaning-decision, and cleaning engine (see its README) |
 | `analysis/tests/` | Tests on synthetic and deterministic data |
 | `analysis/tool_audit/` | Synthetic test files and scripts for testing other CGM tools |
+| `docs/RUN_ON_YOUR_DATA.md` | How to run the audit and cleaning on your own data, and what each output file is |
+| `docs/error_dictionary/` | The dictionary as a web page and a JSON export, built from `analysis/config/` (do not edit by hand) |
+| `.claude/agents/`, `.codex/agents/` | The optional assistant |
 | `examples/synthetic_setup/` | End-to-end example on synthetic data |
+
+## Scripts behind the paper's analyses
+
+These scripts produced the paper's results. They run on data that this
+repository does not distribute: AI-READI under its data use agreement, and the
+public datasets from their distributors. The conversion and sensitivity
+scripts write participant-level intermediate files; write them to protected
+storage outside this repository (the `.gitignore` blocks Parquet files and
+`results/` folders). Only aggregate tables are reported in the paper.
+
+| Paper | Script |
+|---|---|
+| Supplement section 4: AI-READI conversion | `analysis/scripts/convert_aireadi_to_parquet.R` |
+| Supplement section 4: test with injected errors | `analysis/scripts/run_aireadi_benchmark.R` |
+| Supplement section 4: isolated Low and High readings (VALUE-005), COMPLETE-003 | `analysis/scripts/run_aireadi_priority_sensitivities.R` |
+| Section 5: public datasets (Table 1, Tables S4 and S5) | `analysis/scripts/profile_public_cgm_source.R`, `convert_public_cgm_datasets.R`, `run_reference_detectors_public.R`, `summarize_public_audit.py` |
+| Section 6: dropping Low and High readings (AI-READI) | `analysis/scripts/run_censor_mapping_sensitivity.R`, then `summarize_censored_handling_prespec.R` |
+| Figure S2 | `analysis/scripts/draw_figure_s2_clock_conflict_example.R` (invented readings) |
+| Section 2: optional assistant | `.claude/agents/cgm-data-cleaner.md` (Claude Code), `.codex/agents/cgm-data-cleaner.toml` (Codex) |
+
+The VHA analyses ran inside the VA computing environment and are not included,
+nor is Figure 3, which combines AI-READI with VA results.
+The VHA part of section 6 derived the metrics without Low and High readings
+from per-patient counts; that derivation is `analysis/R/censored_handling_prespec.R`,
+tested on invented readings by `analysis/tests/censored_handling_prespec_test.R`.
+
+Run order: a script listed later needs the output of an earlier one, except
+where noted.
+
+1. Public datasets: `profile_public_cgm_source.R` (one dataset at a time,
+   aggregate counts only; it informed the row selection written into the
+   converter and is not read by later scripts), then
+   `convert_public_cgm_datasets.R` (writes Parquet and a `dataset_profile.yaml`
+   per dataset), then, in either order, `audit_cgm.R` on each
+   `dataset_profile.yaml` and `run_reference_detectors_public.R` (both read
+   only the converter's output), then `summarize_public_audit.py` (reads both).
+2. AI-READI: `convert_aireadi_to_parquet.R`, then `run_aireadi_benchmark.R`
+   (independent of the rest) and `run_aireadi_priority_sensitivities.R`, then
+   `run_censor_mapping_sensitivity.R CONFIG RESULT_ROOT [PRIORITY_RESULT_ROOT]`
+   (it reads the priority run from its third argument, or from
+   `outputs.aireadi_priority_sensitivity_dir`), then
+   `summarize_censored_handling_prespec.R` on the folder that
+   `run_censor_mapping_sensitivity.R` wrote.
+3. Figure S2: `draw_figure_s2_clock_conflict_example.R` needs no data.
 
 ## Status of each rule
 
@@ -61,6 +160,14 @@ rules are implemented and 4 are proposed. `analysis/config/rule_verification.yam
 names the test for each rule and states the limits of what it shows.
 
 ## Running the checks
+
+These checks test the code, not your data. Each test runs part of the
+program on small synthetic files whose answers are known in advance and
+fails if the program gives a different answer. Run all of them after any
+change to the code or the configuration, and before opening a pull request;
+do not merge while any test prints `FAILED`. To audit a dataset you do not
+need them: `examples/synthetic_setup/run_all.R` confirms that an installation
+works (see `docs/RUN_ON_YOUR_DATA.md`).
 
 ```bash
 for t in analysis/tests/*.R; do Rscript "$t" || echo "FAILED: $t"; done
